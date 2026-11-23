@@ -62,8 +62,19 @@ function isFull(key: string, max: number, windowMs: number): boolean {
  * IP counter would be a lower shared limit for honest visitors, and a new row per
  * request for anyone sending made-up addresses.
  */
-export async function allowAuthAttempt(kind: "login" | "register" | "reset", email?: string): Promise<boolean> {
+export async function allowAuthAttempt(
+  kind: "login" | "register" | "reset",
+  email?: string,
+  opts: { knownDevice?: boolean } = {},
+): Promise<boolean> {
   pruneExpired();
+  // A browser that already logged in to this address (signed cookie, see
+  // known-device.ts) gets its own allowance and skips the shared counters, so
+  // strangers using those up can no longer lock the owner out. Rows here only
+  // exist for addresses someone really logged in to.
+  if (kind === "login" && email && opts.knownDevice) {
+    return hit(`login:known:${email.toLowerCase()}`, 5, 15 * 60_000);
+  }
   // Keep the total caps high enough that one attacker cannot easily lock
   // everybody out; the per-e-mail limit stops guessing one password.
   const rules = {

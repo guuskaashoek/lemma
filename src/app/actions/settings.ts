@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
+import { isKnownDevice } from "@/lib/known-device";
 import { getPrefs, setPrefsCookie } from "@/lib/prefs";
 import { allowAuthAttempt } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
@@ -54,7 +55,9 @@ export async function changePasswordAction(_prev: FormState, form: FormData): Pr
   });
   if (!parsed.success) return { error: t("errPasswordShort") };
   // The current password is checked here, so guessing it counts like a login.
-  if (!(await allowAuthAttempt("login", user.email))) return { error: t("errTooMany") };
+  if (!(await allowAuthAttempt("login", user.email, { knownDevice: await isKnownDevice(user.email) }))) {
+    return { error: t("errTooMany") };
+  }
   try {
     await auth.api.changePassword({
       body: { ...parsed.data, revokeOtherSessions: true },
@@ -74,7 +77,9 @@ export async function deleteAccountAction(_prev: FormState, form: FormData): Pro
   const user = await requireUser();
   const { t } = await getT();
   const password = String(form.get("password") ?? "");
-  if (!(await allowAuthAttempt("login", user.email))) return { error: t("errTooMany") };
+  if (!(await allowAuthAttempt("login", user.email, { knownDevice: await isKnownDevice(user.email) }))) {
+    return { error: t("errTooMany") };
+  }
   // Same bound as the login form: hashing a megabyte-long guess is wasted work.
   if (password.length > 128) return { error: t("errInvalidLogin") };
 

@@ -11,6 +11,7 @@ import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 import { findValidToken, resetPasswordWithToken } from "@/lib/password-reset";
+import { isKnownDevice, rememberDevice } from "@/lib/known-device";
 import { getPrefs, setPrefsCookie } from "@/lib/prefs";
 import { allowAuthAttempt } from "@/lib/rate-limit";
 import { pruneSessions } from "@/lib/session";
@@ -36,6 +37,7 @@ export async function registerAction(_prev: FormState, form: FormData): Promise<
 
   try {
     const res = await auth.api.signUpEmail({ body: parsed.data, headers: await headers() });
+    await rememberDevice(parsed.data.email);
     // Start the settings row in the language the person registered in.
     const prefs = await getPrefs();
     db.insert(schema.userSettings)
@@ -54,11 +56,13 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   const { t } = await getT();
   const parsed = loginSchema.safeParse({ email: form.get("email"), password: form.get("password") });
   if (!parsed.success) return { error: t("errInvalidLogin") };
-  if (!(await allowAuthAttempt("login", parsed.data.email))) return { error: t("errTooMany") };
+  const knownDevice = await isKnownDevice(parsed.data.email);
+  if (!(await allowAuthAttempt("login", parsed.data.email, { knownDevice }))) return { error: t("errTooMany") };
 
   try {
     const res = await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
     pruneSessions(res.user.id);
+    await rememberDevice(parsed.data.email);
     // Bring this browser's display preferences in line with the account.
     const settings = db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, res.user.id)).get();
     if (settings) {
