@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
-import { isKnownDevice } from "@/lib/known-device";
+import { isKnownDevice, rememberDevice } from "@/lib/known-device";
 import { getPrefs, setPrefsCookie } from "@/lib/prefs";
 import { allowAuthAttempt } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
@@ -66,6 +66,9 @@ export async function changePasswordAction(_prev: FormState, form: FormData): Pr
   } catch {
     return { error: t("errInvalidLogin") };
   }
+  // The new password ends every older known-device cookie, this browser's too:
+  // hand this one a fresh cookie.
+  await rememberDevice(user.email);
   return { ok: t("passwordChanged") };
 }
 

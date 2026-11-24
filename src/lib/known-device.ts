@@ -7,23 +7,40 @@
  * locked the real owner out for as long as the posts went on. A browser that
  * carries a valid cookie for the address it logs in with gets its own
  * per-address allowance instead (see `allowAuthAttempt`). Only a successful
- * login or registration hands the cookie out.
+ * login, registration or password change hands the cookie out, and it is tied
+ * to the password hash at that moment: after a password change or an admin
+ * reset, older cookies (also those of whoever once knew the old password) stop
+ * counting.
  *
  * `__Host-` in production: Secure, path /, no Domain, so a sibling *.guuss.com
  * site can neither read nor overwrite it.
  */
 import "server-only";
+import { and, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { db, schema } from "@/db";
 import { KNOWN_DEVICE_MAX_AGE_S, signKnownDevice, verifyKnownDevice } from "./known-device-token";
 
 const PROD = process.env.NODE_ENV === "production";
 const NAME = PROD ? "__Host-lemma_device" : "lemma_device";
 const secret = () => process.env.BETTER_AUTH_SECRET ?? "";
 
-/** Marks this browser as known for `email` (call from a server action). */
+/** The account's current password hash ("" if the address has none). */
+function passwordStamp(email: string): string {
+  const row = db
+    .select({ password: schema.account.password })
+    .from(schema.account)
+    .innerJoin(schema.user, eq(schema.user.id, schema.account.userId))
+    .where(and(eq(schema.user.email, email.toLowerCase()), eq(schema.account.providerId, "credential")))
+    .get();
+  return row?.password ?? "";
+}
+
+/** Marks this browser as known for `email` (call from a server action, after the password is set). */
 export async function rememberDevice(email: string): Promise<void> {
-  if (!secret()) return;
-  (await cookies()).set(NAME, signKnownDevice(secret(), email), {
+  const stamp = passwordStamp(email);
+  if (!secret() || !stamp) return;
+  (await cookies()).set(NAME, signKnownDevice(secret(), email, stamp), {
     httpOnly: true,
     secure: PROD,
     sameSite: "lax",
@@ -34,5 +51,7 @@ export async function rememberDevice(email: string): Promise<void> {
 
 /** True if this browser has logged in to `email` before. */
 export async function isKnownDevice(email: string): Promise<boolean> {
-  return verifyKnownDevice(secret(), email, (await cookies()).get(NAME)?.value);
+  const value = (await cookies()).get(NAME)?.value;
+  if (!value) return false;
+  return verifyKnownDevice(secret(), email, passwordStamp(email), value);
 }
