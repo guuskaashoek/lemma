@@ -15,6 +15,7 @@ import {
   type SkillOutcome,
   type UnitProgressRow,
 } from "./progress-logic";
+import { noteAttemptInserted } from "./attempt-history";
 
 // Intervals in whole days; same-day learning steps are not needed here.
 const scheduler = fsrs({ enable_short_term: false, enable_fuzz: true });
@@ -147,6 +148,7 @@ export type AttemptRecord = {
 
 export function recordAttempt(userId: string, a: AttemptRecord) {
   db.insert(schema.attempts).values({ userId, ...a }).run();
+  noteAttemptInserted(userId);
 }
 
 /**

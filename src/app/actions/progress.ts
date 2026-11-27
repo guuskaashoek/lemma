@@ -58,6 +58,8 @@ export async function recordFinalHintsAction(contextId: string, generatorId: str
   const input = z
     .object({ contextId: z.string().max(100), generatorId: z.string().max(100), hintsUsed: z.number().int().min(0).max(3) })
     .parse({ contextId, generatorId, hintsUsed });
+  // Each call searches the user's history; same bound as recording answers.
+  if (!hit(`hints:user:${user.id}`, 1500, 60 * 60_000)) return;
   recordFinalHints(user.id, input.contextId, input.generatorId, input.hintsUsed);
 }
 
