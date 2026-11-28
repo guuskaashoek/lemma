@@ -3,8 +3,12 @@
  */
 import { RulesView } from "@/components/rules-view";
 import { getT } from "@/i18n/server";
+import { requireOnboardedUser } from "@/lib/session";
 
 export default async function RulesPage() {
+  // Every page checks the session itself: Next skips the (app) layout on
+  // client-side (RSC) navigations, so the layout guard alone does not run.
+  await requireOnboardedUser();
   const { t } = await getT();
   return (
     <div className="mx-auto max-w-3xl">
