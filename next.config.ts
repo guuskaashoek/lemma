@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
   // then answers 404 instead of letting anonymous visitors run sharp resizes
   // (and keeps its SVG handling, GHSA-7qx7-33qx-rqx2, out of reach).
   images: { unoptimized: true },
+  experimental: {
+    // The proxy matches every page, and Next buffers a matched request's body
+    // (default up to 10 MB, twice) before the proxy can refuse it. Nothing in
+    // Lemma takes more than the 1 MB server-action limit.
+    proxyClientMaxBodySize: "1mb",
+  },
   async headers() {
     return [
       {

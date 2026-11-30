@@ -9,11 +9,17 @@
  *   Lemma's own actions are always a POST with a hex id generated at build
  *   time, so anything else never reaches the action handler, and their stack
  *   traces stay out of the logs.
+ * - Next reads a matched request's whole body before this function runs, so
+ *   next.config caps that at 1 MB (proxyClientMaxBodySize, the server-action
+ *   limit). A declared bigger body gets 413 here. Pages only ever take a POST
+ *   (a server action, or a form posted without JavaScript); other methods 405.
  */
 import { NextResponse, type NextRequest } from "next/server";
 
 const DECODED_PATHS = /^\/(lesson|unit|reset)(\/|$)/;
 const ACTION_ID = /^[0-9a-f]{40,42}$/;
+
+const MAX_BODY = 1024 * 1024;
 
 const notFound = () => new NextResponse("Not Found", { status: 404 });
 
@@ -26,6 +32,13 @@ export function proxy(req: NextRequest) {
     } catch {
       return notFound();
     }
+  }
+  if (req.method === "GET" || req.method === "HEAD") return NextResponse.next();
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) {
+    return new NextResponse("Payload Too Large", { status: 413 });
+  }
+  if (req.method !== "POST" && !req.nextUrl.pathname.startsWith("/api/")) {
+    return new NextResponse(null, { status: 405, headers: { Allow: "GET, HEAD, POST" } });
   }
   return NextResponse.next();
 }
