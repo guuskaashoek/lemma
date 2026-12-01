@@ -10,6 +10,7 @@ import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 import { isKnownDevice, rememberDevice } from "@/lib/known-device";
+import { revokeResetTokens } from "@/lib/password-reset";
 import { getPrefs, setPrefsCookie } from "@/lib/prefs";
 import { allowAuthAttempt } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
@@ -66,6 +67,8 @@ export async function changePasswordAction(_prev: FormState, form: FormData): Pr
   } catch {
     return { error: t("errInvalidLogin") };
   }
+  // A reset link handed out before the change no longer works either.
+  revokeResetTokens(user.id);
   // The new password ends every older known-device cookie, this browser's too:
   // hand this one a fresh cookie.
   await rememberDevice(user.email);

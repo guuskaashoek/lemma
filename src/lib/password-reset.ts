@@ -32,6 +32,15 @@ export function createResetToken(userId: string): string {
   return token;
 }
 
+/**
+ * Ends every open reset link of a user. Called when they change their password
+ * themselves: a link an admin handed out earlier (in a chat, on paper) would
+ * otherwise still take over the account for up to 24 hours afterwards.
+ */
+export function revokeResetTokens(userId: string): void {
+  db.delete(schema.passwordResetTokens).where(eq(schema.passwordResetTokens.userId, userId)).run();
+}
+
 /** Returns the token row if the token is valid, unused and not expired. */
 export function findValidToken(token: string) {
   return (
