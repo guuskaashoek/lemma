@@ -4,15 +4,27 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      host:
+        description: "Build for: m (Mac mini, arm64) or h (jet-h, amd64). Empty = the production machine."
+        required: false
+        default: ""
 
 permissions:
   contents: read
   packages: write
 
+env:
+  # Which machine is production: vars.JET_HOST, "m" (Mac mini, arm64) or "h" (jet-h, amd64).
+  # A manual run for the OTHER machine pushes :arm64 / :amd64 and leaves :latest alone.
+  JET_ARCH: ${{ (inputs.host || vars.JET_HOST) == 'h' && 'amd64' || 'arm64' }}
+  JET_TAG: ${{ (inputs.host == '' || inputs.host == (vars.JET_HOST || 'm')) && 'latest' || (inputs.host == 'h' && 'amd64' || 'arm64') }}
+  JET_CACHE: ${{ (inputs.host || vars.JET_HOST) == 'h' && '-amd64' || '' }}
+
 jobs:
   deploy:
     # Native ARM64 runner: the Jet host is an Apple Silicon Mac mini.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ (inputs.host || vars.JET_HOST) == 'h' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     # Actions are pinned to commit SHAs: this job can push the image Jet runs,
     # so a moved tag must not be able to change what it executes.
     steps:
@@ -33,7 +45,7 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/guuskaashoek/jet-project-lemma:latest
-          platforms: linux/arm64
+          tags: ghcr.io/guuskaashoek/jet-project-lemma:${{ env.JET_TAG }}
+          platforms: linux/${{ env.JET_ARCH }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
