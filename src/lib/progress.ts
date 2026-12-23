@@ -94,15 +94,14 @@ export function getSkillStats(userId: string) {
 }
 
 export function getStats(userId: string) {
-  const totals = db
-    .select({
-      answers: sql<number>`count(*)`,
-      correct: sql<number>`coalesce(sum(case when ${schema.attempts.correct} then 1 else 0 end), 0)`,
-      withHints: sql<number>`coalesce(sum(case when ${schema.attempts.hintsUsed} > 0 then 1 else 0 end), 0)`,
-    })
-    .from(schema.attempts)
-    .where(eq(schema.attempts.userId, userId))
-    .get()!;
+  // One pass over the history (up to 100,000 rows): the totals are the sums per skill.
+  const skills = getSkillStats(userId);
+  const totals = { answers: 0, correct: 0, withHints: 0 };
+  for (const k of skills) {
+    totals.answers += k.answers;
+    totals.correct += k.correct;
+    totals.withHints += k.withHints;
+  }
   const activity = db
     .select({
       xp: sql<number>`coalesce(sum(${schema.activityDays.xp}), 0)`,
@@ -128,7 +127,7 @@ export function getStats(userId: string) {
     const day = dayKey(new Date(Date.now() - (13 - i) * 86_400_000));
     return { day, xp: byDay.get(day) ?? 0 };
   });
-  return { ...totals, ...activity, lessonsDone, days, skills: getSkillStats(userId) };
+  return { ...totals, ...activity, lessonsDone, days, skills };
 }
 
 // ---------------------------------------------------------------------------
@@ -219,49 +218,51 @@ export function recordTest(userId: string, unitId: string, mode: "final" | "test
     .run();
 }
 
-/** Applies one spaced-repetition review per skill. */
+/** Applies one spaced-repetition review per skill, all in one transaction. */
 export function scheduleSkills(userId: string, outcomes: Record<string, SkillOutcome>) {
   const now = new Date();
   const known = new Set(SKILLS.map((s) => s.id));
-  for (const [skillId, outcome] of Object.entries(outcomes)) {
-    if (!known.has(skillId)) continue;
-    const row = db
-      .select()
-      .from(schema.reviewCards)
-      .where(and(eq(schema.reviewCards.userId, userId), eq(schema.reviewCards.skillId, skillId)))
-      .get();
-    const card: Card = row
-      ? {
-          due: row.due,
-          stability: row.stability,
-          difficulty: row.difficulty,
-          elapsed_days: row.elapsedDays,
-          scheduled_days: row.scheduledDays,
-          learning_steps: row.learningSteps,
-          reps: row.reps,
-          lapses: row.lapses,
-          state: row.state,
-          last_review: row.lastReview ?? undefined,
-        }
-      : createEmptyCard(now);
-    const next = scheduler.next(card, now, RATING[outcome]).card;
-    const values = {
-      userId,
-      skillId,
-      due: next.due,
-      stability: next.stability,
-      difficulty: next.difficulty,
-      elapsedDays: next.elapsed_days,
-      scheduledDays: next.scheduled_days,
-      learningSteps: next.learning_steps,
-      reps: next.reps,
-      lapses: next.lapses,
-      state: next.state,
-      lastReview: next.last_review ?? now,
-    };
-    db.insert(schema.reviewCards)
-      .values(values)
-      .onConflictDoUpdate({ target: [schema.reviewCards.userId, schema.reviewCards.skillId], set: values })
-      .run();
-  }
+  db.transaction((tx) => {
+    for (const [skillId, outcome] of Object.entries(outcomes)) {
+      if (!known.has(skillId)) continue;
+      const row = tx
+        .select()
+        .from(schema.reviewCards)
+        .where(and(eq(schema.reviewCards.userId, userId), eq(schema.reviewCards.skillId, skillId)))
+        .get();
+      const card: Card = row
+        ? {
+            due: row.due,
+            stability: row.stability,
+            difficulty: row.difficulty,
+            elapsed_days: row.elapsedDays,
+            scheduled_days: row.scheduledDays,
+            learning_steps: row.learningSteps,
+            reps: row.reps,
+            lapses: row.lapses,
+            state: row.state,
+            last_review: row.lastReview ?? undefined,
+          }
+        : createEmptyCard(now);
+      const next = scheduler.next(card, now, RATING[outcome]).card;
+      const values = {
+        userId,
+        skillId,
+        due: next.due,
+        stability: next.stability,
+        difficulty: next.difficulty,
+        elapsedDays: next.elapsed_days,
+        scheduledDays: next.scheduled_days,
+        learningSteps: next.learning_steps,
+        reps: next.reps,
+        lapses: next.lapses,
+        state: next.state,
+        lastReview: next.last_review ?? now,
+      };
+      tx.insert(schema.reviewCards)
+        .values(values)
+        .onConflictDoUpdate({ target: [schema.reviewCards.userId, schema.reviewCards.skillId], set: values })
+        .run();
+    }
+  });
 }

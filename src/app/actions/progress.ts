@@ -33,6 +33,15 @@ const outcomesSchema = z
   .refine((v) => !!v && typeof v === "object" && Object.keys(v).length <= MAX_OUTCOMES, "too many outcomes")
   .pipe(z.record(z.string().max(100), z.enum(["again", "hard", "good"])));
 
+/**
+ * Finishing a session rewrites up to every skill card of the user, and SQLite
+ * runs on the only Node thread, so a loop of these calls made the site slow for
+ * everyone. Nobody finishes 300 sessions in an hour.
+ */
+function limitFinished(userId: string): void {
+  if (!hit(`finish:user:${userId}`, 300, 60 * 60_000)) throw new Error("Too many finished sessions");
+}
+
 export async function recordAttemptAction(input: AttemptInput): Promise<void> {
   const user = await requireUser();
   const a = attemptSchema.parse(input);
@@ -69,6 +78,8 @@ export async function completeLessonAction(
 ): Promise<{ xp: number }> {
   const user = await requireUser();
   const data = completeLessonSchema.parse(input);
+  const skillOutcomes = outcomesSchema.parse(outcomes);
+  limitFinished(user.id);
   const entry = getLessonEntry(data.lessonId);
   if (!entry) throw new Error("Unknown lesson");
   // Same rule as the lesson page: a locked lesson cannot be completed.
@@ -78,7 +89,7 @@ export async function completeLessonAction(
   const xp = lessonXp(data.correctFirstTry, data.total);
   completeLesson(user.id, data.lessonId, data.correctFirstTry / data.total, xp);
   addActivity(user.id, xp, data.seconds);
-  scheduleSkills(user.id, outcomesSchema.parse(outcomes));
+  scheduleSkills(user.id, skillOutcomes);
   return { xp };
 }
 
@@ -88,6 +99,8 @@ export async function completeTestAction(
 ): Promise<{ passed: boolean; score: number; xp: number }> {
   const user = await requireUser();
   const data = completeTestSchema.parse(input);
+  const skillOutcomes = outcomesSchema.parse(outcomes);
+  limitFinished(user.id);
   if (!getUnit(data.unitId)) throw new Error("Unknown unit");
   // Same rules as the test page: no tests for locked units, and the final
   // test only once it is open.
@@ -99,7 +112,7 @@ export async function completeTestAction(
   recordTest(user.id, data.unitId, data.mode, score, passed);
   const xp = passed ? TEST_XP : 5;
   addActivity(user.id, xp, data.seconds);
-  scheduleSkills(user.id, outcomesSchema.parse(outcomes));
+  scheduleSkills(user.id, skillOutcomes);
   return { passed, score, xp };
 }
 
@@ -109,8 +122,10 @@ export async function completeReviewAction(
 ): Promise<{ xp: number }> {
   const user = await requireUser();
   const data = completeReviewSchema.parse(input);
+  const skillOutcomes = outcomesSchema.parse(outcomes);
+  limitFinished(user.id);
   const xp = data.total * REVIEW_XP_PER_EXERCISE;
   addActivity(user.id, xp, data.seconds);
-  scheduleSkills(user.id, outcomesSchema.parse(outcomes));
+  scheduleSkills(user.id, skillOutcomes);
   return { xp };
 }
