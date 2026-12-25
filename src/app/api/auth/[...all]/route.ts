@@ -4,9 +4,9 @@
  *
  * The app itself never calls these endpoints from the browser: logging in,
  * registering and changing a password go through server actions, which add a
- * per-e-mail limit (`src/lib/rate-limit.ts`). Better Auth's own limiter keys on
- * X-Forwarded-For, which visitors can forge behind GuusLab Jet, so leaving
- * `/sign-in/email` and friends open would allow unlimited password guessing.
+ * limits per visitor and per e-mail address (`src/lib/rate-limit.ts`). Better
+ * Auth's own limiter is off (see `src/lib/auth.ts`), so leaving `/sign-in/email`
+ * and friends open would allow unlimited password guessing.
  * Everything not listed here answers 404.
  */
 import { toNextJsHandler } from "better-auth/next-js";

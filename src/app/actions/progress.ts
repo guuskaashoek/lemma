@@ -14,7 +14,7 @@ import {
   recordTest,
   scheduleSkills,
 } from "@/lib/progress";
-import { hit } from "@/lib/rate-limit";
+import { currentVisitor, hit } from "@/lib/rate-limit";
 import { lessonXp, REVIEW_XP_PER_EXERCISE, TEST_XP, testPassed } from "@/lib/progress-logic";
 import { requireUser } from "@/lib/session";
 import {
@@ -49,6 +49,9 @@ export async function recordAttemptAction(input: AttemptInput): Promise<void> {
   // filling the disk by calling the action in a loop. Registration is open, so
   // the total cap stops many fresh accounts from doing the same together.
   if (!hit(`attempt:user:${user.id}`, 1500, 60 * 60_000)) return;
+  // Per visitor first: a few accounts behind one address could otherwise use up
+  // the total, and then nobody's answers are saved.
+  if (!hit(`attempt:visitor:${await currentVisitor()}`, 4000, 60 * 60_000)) return;
   if (!hit("attempt:all", 10_000, 60 * 60_000)) return;
   recordAttempt(user.id, {
     mode: a.mode,

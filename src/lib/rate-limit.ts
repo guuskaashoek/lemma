@@ -7,7 +7,9 @@
  */
 import "server-only";
 import { eq, lt } from "drizzle-orm";
+import { headers } from "next/headers";
 import { db, schema } from "@/db";
+import { visitorKey } from "./client-address";
 
 /**
  * Registers one hit for `key` and returns whether it is still allowed.
@@ -54,40 +56,51 @@ function isFull(key: string, max: number, windowMs: number): boolean {
   return !!row && Date.now() - row.windowStart < windowMs && row.count >= max;
 }
 
+/** The visitor behind the current request, as one bounded key. */
+export async function currentVisitor(): Promise<string> {
+  return visitorKey((await headers()).get("x-real-ip"));
+}
+
+const QUARTER = 15 * 60_000;
+const HOUR = 60 * 60_000;
+
 /**
- * Limits per e-mail address and in total; both must allow the request.
- *
- * There is deliberately no per-IP limit. Behind GuusLab Jet every honest visitor
- * arrives with the same proxy address and X-Forwarded-For can be forged, so an
- * IP counter would be a lower shared limit for honest visitors, and a new row per
- * request for anyone sending made-up addresses.
+ * Hits allowed per window. `visitor` stays well below `all`, so one address
+ * cannot use up everybody's allowance. `pair` (one visitor, one e-mail address)
+ * stays below `email`, so one address cannot lock an owner out of their account.
  */
+const RULES = {
+  login: { windowMs: QUARTER, visitor: 30, pair: 5, email: 20, all: 300 },
+  register: { windowMs: HOUR, visitor: 5, pair: 3, email: 6, all: 30 },
+  reset: { windowMs: QUARTER, visitor: 10, pair: 5, email: 5, all: 50 },
+} as const;
+
+/** Limits per visitor, per e-mail address and in total; all must allow the request. */
 export async function allowAuthAttempt(
   kind: "login" | "register" | "reset",
   email?: string,
   opts: { knownDevice?: boolean } = {},
 ): Promise<boolean> {
   pruneExpired();
+  const address = email?.toLowerCase();
   // A browser that already logged in to this address (signed cookie, see
   // known-device.ts) gets its own allowance and skips the shared counters, so
   // strangers using those up can no longer lock the owner out. Rows here only
   // exist for addresses someone really logged in to.
-  if (kind === "login" && email && opts.knownDevice) {
-    return hit(`login:known:${email.toLowerCase()}`, 5, 15 * 60_000);
+  if (kind === "login" && address && opts.knownDevice) {
+    return hit(`login:known:${address}`, 5, QUARTER);
   }
-  // Keep the total caps high enough that one attacker cannot easily lock
-  // everybody out; the per-e-mail limit stops guessing one password.
-  const rules = {
-    login: { email: [5, 15 * 60_000], all: [300, 15 * 60_000] },
-    register: { email: [3, 60 * 60_000], all: [30, 60 * 60_000] },
-    reset: { email: [5, 15 * 60_000], all: [50, 15 * 60_000] },
-  } as const;
-  const r = rules[kind];
+  const r = RULES[kind];
   // Refused before anything is written: made-up addresses cannot add rows once
   // the total is used up, so the table stays small however long a flood lasts.
-  if (isFull(`${kind}:all`, r.all[0], r.all[1])) return false;
-  const emailOk = email ? hit(`${kind}:email:${email.toLowerCase()}`, r.email[0], r.email[1]) : true;
-  // Only requests that pass the per-e-mail limit count towards the total, so one
-  // hammered address cannot use up everybody's allowance.
-  return emailOk && hit(`${kind}:all`, r.all[0], r.all[1]);
+  if (isFull(`${kind}:all`, r.all, r.windowMs)) return false;
+  // Narrow limits first: a request they refuse does not count towards the
+  // wider ones, which other people depend on.
+  const visitor = await currentVisitor();
+  if (!hit(`${kind}:visitor:${visitor}`, r.visitor, r.windowMs)) return false;
+  if (address) {
+    if (!hit(`${kind}:pair:${visitor}:${address}`, r.pair, r.windowMs)) return false;
+    if (!hit(`${kind}:email:${address}`, r.email, r.windowMs)) return false;
+  }
+  return hit(`${kind}:all`, r.all, r.windowMs);
 }

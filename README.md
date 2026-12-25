@@ -126,7 +126,7 @@ Lemma is a single Node.js process with one SQLite file. No other services are ne
    launchctl load ~/Library/LaunchAgents/nl.lemma.app.plist
    ```
 
-3. **HTTPS / outside access (optional).** Put a reverse proxy in front, such as Caddy (`caddy reverse-proxy --from lemma.example.nl --to localhost:3000`), or use a Cloudflare Tunnel or Tailscale. Set `BETTER_AUTH_URL` to the public URL. The proxy should pass `X-Forwarded-For`, so rate limiting sees the real client IP.
+3. **HTTPS / outside access (optional).** Put a reverse proxy in front, such as Caddy (`caddy reverse-proxy --from lemma.example.nl --to localhost:3000`), or use a Cloudflare Tunnel or Tailscale. Set `BETTER_AUTH_URL` to the public URL. The proxy must overwrite `X-Real-IP` with the address of the visitor (in Caddy: `header_up X-Real-IP {client_ip}`), because login and registration are rate-limited per visitor. Without it, all visitors share one limit.
 
 4. **Updating**
 
