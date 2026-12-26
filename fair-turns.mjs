@@ -14,17 +14,37 @@ import { visitor } from "./body-budget.mjs";
 // visitors come in through Caddy, from another container.
 const LOOPBACK = /^(::1$|(::ffff:)?127\.)/;
 
-/** atOnce: requests in progress per visitor. holdMs: a slow sender or reader keeps a turn at most this long. */
-export function createFairTurns({ atOnce = 4, holdMs = 2000 } = {}) {
-  const lines = new Map(); // visitor -> { busy, waiting }
+const PAGE = /^text\/(html|x-component)/;
 
-  function next(who, line) {
-    while (line.busy < atOnce && line.waiting.size > 0) {
+/**
+ * atOnce: requests in progress per visitor. holdMs: a slow sender or a stalled answer keeps a turn at most this long.
+ * yieldMs: how long the next request of a visitor with a line lets the requests of others go first.
+ */
+export function createFairTurns({ atOnce = 4, holdMs = 10_000, yieldMs = 50 } = {}) {
+  const lines = new Map(); // visitor -> { busy, handing, waiting }
+
+  const othersBusy = (line) => {
+    for (const other of lines.values()) if (other !== line && other.busy > 0 && other.waiting.size === 0) return true;
+    return false;
+  };
+
+  // A turn that came free goes to the next in line, but not at once, for two reasons:
+  // - When a visitor leaves with 200 requests waiting, their connections close one by one. Starting the next request on
+  //   each of those would start all 200, for nobody. A moment later the ones that are gone have left the line.
+  // - Short requests, one straight after the other, take every gap that a page for somebody else needs to get finished.
+  function handOver(who, line) {
+    line.handing++;
+    const since = Date.now();
+    const go = () => {
+      if (line.waiting.size > 0 && Date.now() - since < yieldMs && othersBusy(line)) return void setTimeout(go, 5);
+      line.handing--;
       const [start] = line.waiting;
-      line.waiting.delete(start);
-      start();
-    }
-    if (line.busy === 0 && line.waiting.size === 0) lines.delete(who);
+      if (start) {
+        line.waiting.delete(start);
+        start();
+      } else if (line.busy === 0 && line.handing === 0) lines.delete(who);
+    };
+    setImmediate(go);
   }
 
   /** Calls `work` when it is this visitor's turn; never if the visitor has left by then. */
@@ -32,7 +52,7 @@ export function createFairTurns({ atOnce = 4, holdMs = 2000 } = {}) {
     if (LOOPBACK.test(req.socket.remoteAddress ?? "")) return void work();
     const who = visitor(req.headers["x-real-ip"], req.socket.remoteAddress);
     let line = lines.get(who);
-    if (!line) lines.set(who, (line = { busy: 0, waiting: new Set() }));
+    if (!line) lines.set(who, (line = { busy: 0, handing: 0, waiting: new Set() }));
 
     let timer;
     let busy = false;
@@ -41,7 +61,7 @@ export function createFairTurns({ atOnce = 4, holdMs = 2000 } = {}) {
       busy = false;
       clearTimeout(timer);
       line.busy--;
-      next(who, line);
+      handOver(who, line);
     };
     // Bound to this request: a turn is handed on from inside the previous request, and Next keeps the current
     // visitor's cookies in the async context. Without this the next request would start with those of the previous one.
@@ -57,14 +77,20 @@ export function createFairTurns({ atOnce = 4, holdMs = 2000 } = {}) {
         setImmediate(done);
         return out;
       };
+      // Anything but a page is ready once it starts: what is left of a file or a live stream is waiting for the visitor.
+      const write = res.write;
+      res.write = function (...args) {
+        if (busy && !PAGE.test(String(res.getHeader("content-type")))) setImmediate(done);
+        return write.apply(this, args);
+      };
       work();
     });
+    // Whoever waits is started by a turn that comes free, so there is nothing to do when one of those leaves.
     res.once("close", () => {
-      if (line.waiting.delete(start)) next(who, line);
-      else done();
+      if (!line.waiting.delete(start)) done();
     });
-    line.waiting.add(start);
-    next(who, line);
+    if (line.busy + line.handing < atOnce) start();
+    else line.waiting.add(start);
   }
 
   return { run, size: () => lines.size };
