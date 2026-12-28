@@ -10,7 +10,8 @@ import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 import { isKnownDevice, rememberDevice } from "@/lib/known-device";
-import { revokeResetTokens } from "@/lib/password-reset";
+import { oneAtATime } from "@/lib/one-at-a-time";
+import { revokeAllResetTokens, revokeResetTokens } from "@/lib/password-reset";
 import { getPrefs, setPrefsCookie } from "@/lib/prefs";
 import { allowAuthAttempt } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
@@ -60,15 +61,19 @@ export async function changePasswordAction(_prev: FormState, form: FormData): Pr
     return { error: t("errTooMany") };
   }
   try {
-    await auth.api.changePassword({
-      body: { ...parsed.data, revokeOtherSessions: true },
-      headers: await headers(),
+    const requestHeaders = await headers();
+    await oneAtATime(user.id, async () => {
+      // Checks the session and the current password again, now that it is our turn.
+      await auth.api.changePassword({
+        body: { ...parsed.data, revokeOtherSessions: true },
+        headers: requestHeaders,
+      });
+      // A reset link handed out before the change no longer works either.
+      revokeResetTokens(user.id);
     });
   } catch {
     return { error: t("errInvalidLogin") };
   }
-  // A reset link handed out before the change no longer works either.
-  revokeResetTokens(user.id);
   // The new password ends every older known-device cookie, this browser's too:
   // hand this one a fresh cookie.
   await rememberDevice(user.email);
@@ -90,11 +95,14 @@ export async function deleteAccountAction(_prev: FormState, form: FormData): Pro
   if (password.length > 128) return { error: t("errInvalidLogin") };
 
   const ctx = await auth.$context;
-  const account = await ctx.internalAdapter.findCredentialAccount(user.id);
-  const valid = !!account?.password && (await ctx.password.verify({ password, hash: account.password }));
-  if (!valid) return { error: t("errInvalidLogin") };
-
-  db.delete(schema.user).where(eq(schema.user.id, user.id)).run();
+  const deleted = await oneAtATime(user.id, async () => {
+    const account = await ctx.internalAdapter.findCredentialAccount(user.id);
+    if (!account?.password || !(await ctx.password.verify({ password, hash: account.password }))) return false;
+    db.delete(schema.user).where(eq(schema.user.id, user.id)).run();
+    return true;
+  });
+  if (!deleted) return { error: t("errInvalidLogin") };
+  if (user.isAdmin) revokeAllResetTokens();
   const prefs = await getPrefs();
   await setPrefsCookie(prefs);
   redirect("/");

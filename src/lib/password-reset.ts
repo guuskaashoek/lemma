@@ -11,6 +11,7 @@ import crypto from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { auth } from "./auth";
+import { oneAtATime } from "./one-at-a-time";
 
 const VALID_MS = 24 * 60 * 60 * 1000;
 
@@ -41,6 +42,15 @@ export function revokeResetTokens(userId: string): void {
   db.delete(schema.passwordResetTokens).where(eq(schema.passwordResetTokens.userId, userId)).run();
 }
 
+/**
+ * Ends every open reset link of everybody. Called when an admin loses that role:
+ * the links they made would otherwise still open any account for up to 24 hours.
+ * Who made a link is not stored, so the other admins' open links end as well.
+ */
+export function revokeAllResetTokens(): void {
+  db.delete(schema.passwordResetTokens).run();
+}
+
 /** Returns the token row if the token is valid, unused and not expired. */
 export function findValidToken(token: string) {
   return (
@@ -63,9 +73,16 @@ export function findValidToken(token: string) {
  *
  * The token is claimed (marked used) in one conditional UPDATE before the
  * password changes, so two simultaneous requests with the same link cannot
- * both set a password: only the one whose UPDATE changed a row continues.
+ * both set a password: only the one whose UPDATE changed a row continues. It is
+ * claimed when it is this account's turn, so a link that a password change ended
+ * in the meantime no longer counts.
  */
 export async function resetPasswordWithToken(token: string, newPassword: string): Promise<boolean> {
+  const link = findValidToken(token);
+  return !!link && oneAtATime(link.userId, () => claimAndReset(token, newPassword));
+}
+
+async function claimAndReset(token: string, newPassword: string): Promise<boolean> {
   const t = schema.passwordResetTokens;
   const row = db
     .update(t)

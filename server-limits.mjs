@@ -27,5 +27,8 @@ http.createServer = function (...args) {
       turns.run(req, res, () => listener.call(this, req, res));
     };
   }
-  return createServer.apply(this, args);
+  // Lemma has no websockets. Next leaves a request for one on an unknown path open without ever answering, and those
+  // never reach the listener above, so no limit counted them. Now they are ordinary requests.
+  const options = typeof args[0] === "object" ? args.shift() : {};
+  return createServer.call(this, { ...options, shouldUpgradeCallback: () => false }, ...args);
 };

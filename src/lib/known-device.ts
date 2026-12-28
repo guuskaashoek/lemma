@@ -26,7 +26,7 @@ const NAME = PROD ? "__Host-lemma_device" : "lemma_device";
 const secret = () => process.env.BETTER_AUTH_SECRET ?? "";
 
 /** The account's current password hash ("" if the address has none). */
-function passwordStamp(email: string): string {
+export function passwordStamp(email: string): string {
   const row = db
     .select({ password: schema.account.password })
     .from(schema.account)

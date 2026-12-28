@@ -11,7 +11,7 @@ import { db, schema } from "@/db";
 import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 import { findValidToken, resetPasswordWithToken } from "@/lib/password-reset";
-import { isKnownDevice, rememberDevice } from "@/lib/known-device";
+import { isKnownDevice, passwordStamp, rememberDevice } from "@/lib/known-device";
 import { getPrefs, setPrefsCookie } from "@/lib/prefs";
 import { allowAuthAttempt } from "@/lib/rate-limit";
 import { pruneSessions } from "@/lib/session";
@@ -60,7 +60,14 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   if (!(await allowAuthAttempt("login", parsed.data.email, { knownDevice }))) return { error: t("errTooMany") };
 
   try {
+    const stamp = passwordStamp(parsed.data.email);
     const res = await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
+    // The password was changed or reset while this login was being checked. That
+    // signs everybody out, and this session came just after: it must not stay.
+    if (passwordStamp(parsed.data.email) !== stamp) {
+      db.delete(schema.session).where(eq(schema.session.token, res.token)).run();
+      return { error: t("errInvalidLogin") };
+    }
     pruneSessions(res.user.id);
     await rememberDevice(parsed.data.email);
     // Bring this browser's display preferences in line with the account.
