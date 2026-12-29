@@ -1,15 +1,16 @@
 "use client";
 /** Change password and delete account. */
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { changePasswordAction, deleteAccountAction } from "@/app/actions/settings";
 import { useT } from "@/i18n/client";
 import { PASSWORD_MIN } from "@/lib/validation";
 import { Alert, Button, Field } from "./ui";
+import { useFormAction } from "./use-form-action";
 
-export function AccountActions({ name, email }: { name: string; email: string }) {
+export function AccountActions({ name, email, passwordChanged }: { name: string; email: string; passwordChanged: boolean }) {
   const { t } = useT();
-  const [pwState, pwAction, pwPending] = useActionState(changePasswordAction, undefined);
-  const [delState, delAction, delPending] = useActionState(deleteAccountAction, undefined);
+  const pw = useFormAction(changePasswordAction);
+  const del = useFormAction(deleteAccountAction);
   const [confirming, setConfirming] = useState(false);
 
   return (
@@ -22,10 +23,10 @@ export function AccountActions({ name, email }: { name: string; email: string })
         <p className="mt-2 text-sm text-muted">{t("privacyNote")}</p>
       </div>
 
-      <form action={pwAction} className="space-y-4">
+      <form {...pw.form} className="space-y-4">
         <h3 className="text-lg font-semibold">{t("changePassword")}</h3>
-        {pwState?.error && <Alert kind="error">{pwState.error}</Alert>}
-        {pwState?.ok && <Alert kind="ok">{pwState.ok}</Alert>}
+        {pw.state?.error && <Alert kind="error">{pw.state.error}</Alert>}
+        {passwordChanged && !pw.state?.error && <Alert kind="ok">{t("passwordChanged")}</Alert>}
         <Field label={t("currentPassword")} name="currentPassword" type="password" autoComplete="current-password" required />
         <Field
           label={t("newPassword")}
@@ -36,7 +37,7 @@ export function AccountActions({ name, email }: { name: string; email: string })
           required
           hint={t("passwordHint", { n: PASSWORD_MIN })}
         />
-        <Button type="submit" variant="secondary" disabled={pwPending}>
+        <Button type="submit" variant="secondary" disabled={pw.pending}>
           {t("changePassword")}
         </Button>
       </form>
@@ -49,11 +50,11 @@ export function AccountActions({ name, email }: { name: string; email: string })
             {t("deleteAccount")}
           </Button>
         ) : (
-          <form action={delAction} className="space-y-4">
-            {delState?.error && <Alert kind="error">{delState.error}</Alert>}
+          <form {...del.form} className="space-y-4">
+            {del.state?.error && <Alert kind="error">{del.state.error}</Alert>}
             <Field label={t("deleteAccountConfirm")} name="password" type="password" autoComplete="current-password" required />
             <div className="flex gap-3">
-              <Button type="submit" variant="danger" disabled={delPending}>
+              <Button type="submit" variant="danger" disabled={del.pending}>
                 {t("deleteForever")}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>

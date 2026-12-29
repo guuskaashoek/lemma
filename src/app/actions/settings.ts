@@ -14,28 +14,36 @@ import { oneAtATime } from "@/lib/one-at-a-time";
 import { revokeAllResetTokens, revokeResetTokens } from "@/lib/password-reset";
 import { getPrefs, setPrefsCookie } from "@/lib/prefs";
 import { allowAuthAttempt } from "@/lib/rate-limit";
-import { requireUser } from "@/lib/session";
+import { getCurrentUser, requireUser } from "@/lib/session";
 import { changePasswordSchema, settingsSchema, type SettingsInput } from "@/lib/validation";
 import { isLocale, type Locale } from "@/i18n/locale";
 import type { FormState } from "./auth";
 
-/** Saves all settings. Used by onboarding (with `finish`) and the settings page. */
-export async function saveSettingsAction(input: SettingsInput, finish = false): Promise<{ ok: boolean }> {
-  const user = await requireUser();
-  const parsed = settingsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false };
+/**
+ * Saves settings. Onboarding sends everything (with `finish`); the settings page
+ * only what was changed there, so two open tabs do not undo each other.
+ */
+export async function saveSettingsAction(
+  input: Partial<SettingsInput>,
+  finish = false,
+): Promise<{ ok: true } | { ok: false; signedOut: boolean }> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, signedOut: true };
+  const parsed = settingsSchema.partial().safeParse(input);
+  if (!parsed.success) return { ok: false, signedOut: false };
   const values = { ...parsed.data, ...(finish ? { onboardedAt: new Date() } : {}) };
   db.insert(schema.userSettings)
     .values({ userId: user.id, ...values })
-    .onConflictDoUpdate({ target: schema.userSettings.userId, set: values })
+    .onConflictDoUpdate({ target: schema.userSettings.userId, set: { ...values, userId: user.id } })
     .run();
+  const now = db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, user.id)).get()!;
   await setPrefsCookie({
-    locale: parsed.data.locale,
-    theme: parsed.data.theme,
-    font: parsed.data.font,
-    size: parsed.data.textSize,
-    tts: parsed.data.ttsEnabled,
-    ttsRate: parsed.data.ttsRate,
+    locale: now.locale,
+    theme: now.theme,
+    font: now.font,
+    size: now.textSize,
+    tts: now.ttsEnabled,
+    ttsRate: now.ttsRate,
   });
   if (finish) redirect("/learn");
   return { ok: true };
@@ -77,7 +85,10 @@ export async function changePasswordAction(_prev: FormState, form: FormData): Pr
   // The new password ends every older known-device cookie, this browser's too:
   // hand this one a fresh cookie.
   await rememberDevice(user.email);
-  return { ok: t("passwordChanged") };
+  // Not a plain answer: Next draws the page again with the session this request
+  // came in with, which has just ended, and that sent people to the roadmap
+  // without a word. A redirect is drawn with the new session.
+  redirect("/settings?password=changed");
 }
 
 /**

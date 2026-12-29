@@ -7,7 +7,8 @@ import { SettingsForm } from "@/components/settings-form";
 import { getT } from "@/i18n/server";
 import { getSettings, requireOnboardedUser } from "@/lib/session";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  const passwordChanged = (await searchParams).password === "changed";
   const user = await requireOnboardedUser();
   const s = (await getSettings(user.id))!;
   const { t } = await getT();
@@ -30,7 +31,7 @@ export default async function SettingsPage() {
           }}
         />
       </div>
-      <AccountActions name={user.name} email={user.email} />
+      <AccountActions key={String(passwordChanged)} name={user.name} email={user.email} passwordChanged={passwordChanged} />
     </div>
   );
 }

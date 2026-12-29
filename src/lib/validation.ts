@@ -49,6 +49,9 @@ export type SettingsInput = z.infer<typeof settingsSchema>;
 
 const id = z.string().min(1).max(100).regex(/^[\w.-]+$/);
 
+/** Made by the browser, once per finished session. */
+export const finishIdSchema = z.string().regex(/^[\w-]{8,64}$/);
+
 export const attemptSchema = z.object({
   mode: z.enum(["lesson", "review", "final", "testout"]),
   contextId: id,

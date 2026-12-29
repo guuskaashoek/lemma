@@ -17,12 +17,12 @@ export default async function LearnPage() {
   const current = roadmap.find((r) => r.state === "available") ?? roadmap[0];
 
   return (
-    <div className="grid gap-12 lg:grid-cols-[1fr_18rem]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div>
         <h1 className="text-4xl font-semibold tracking-tight">{t("roadmapTitle")}</h1>
         <p className="mt-2 mb-10 text-lg text-muted">{t("roadmapIntro")}</p>
 
-        <ol className="relative space-y-4 border-l border-border pl-8">
+        <ol className="relative space-y-4 border-l border-border pl-5 sm:pl-8">
           {roadmap.map((r) => {
             const isCurrent = r === current;
             const open = r.state !== "locked" && r.state !== "planned";
@@ -30,7 +30,7 @@ export default async function LearnPage() {
               <li key={r.unit.id} id={r.unit.id} className="relative">
                 <span
                   aria-hidden
-                  className={`absolute top-6 -left-[2.55rem] flex h-5 w-5 items-center justify-center rounded-full border ${
+                  className={`absolute top-6 -left-[1.8rem] sm:-left-[2.55rem] flex h-5 w-5 items-center justify-center rounded-full border ${
                     r.state === "passed" || r.state === "skipped"
                       ? "border-fg bg-invert-bg text-invert-fg"
                       : isCurrent
@@ -41,9 +41,9 @@ export default async function LearnPage() {
                   {(r.state === "passed" || r.state === "skipped") && <IconCheck width={12} height={12} />}
                 </span>
                 <section
-                  className={`rounded-xl border p-6 ${isCurrent ? "border-border-strong bg-surface" : "border-border"} ${!open ? "opacity-60" : ""}`}
+                  className={`rounded-xl border p-4 sm:p-6 ${isCurrent ? "border-border-strong bg-surface" : "border-border"} ${!open ? "opacity-60" : ""}`}
                 >
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
                     <div>
                       <Eyebrow>{t("unit", { n: r.unit.index })}</Eyebrow>
                       <h2 className="text-2xl font-semibold tracking-tight">{r.unit.title[locale]}</h2>
@@ -75,7 +75,7 @@ export default async function LearnPage() {
                               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border">
                                 {st === "done" ? <IconCheck width={16} height={16} /> : st === "locked" ? <IconLock width={16} height={16} /> : <IconPractice width={16} height={16} />}
                               </span>
-                              <span className="flex-1">
+                              <span className="min-w-0 flex-1">
                                 <span className="block font-semibold">{lesson.title[locale]}</span>
                                 <span className="block text-sm text-muted">{lesson.goal[locale]}</span>
                               </span>

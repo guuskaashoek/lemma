@@ -16,8 +16,8 @@ export function LanguageSwitch() {
         <button
           key={l}
           onClick={() => start(async () => {
-            await setLocaleAction(l);
-            router.refresh();
+            // Offline the language simply stays what it was.
+            await setLocaleAction(l).then(() => router.refresh(), () => {});
           })}
           aria-pressed={locale === l}
           className={`rounded-md px-2 py-1 uppercase ${locale === l ? "bg-invert-bg text-invert-fg" : "text-muted hover:text-fg"}`}

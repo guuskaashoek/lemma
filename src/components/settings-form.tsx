@@ -6,8 +6,8 @@
  *
  * Display changes (theme, font, size) are previewed live on <html>.
  */
-import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { saveSettingsAction } from "@/app/actions/settings";
 import { fill, type Locale } from "@/i18n/locale";
 import { messages, type MessageKey } from "@/i18n/messages";
@@ -61,11 +61,23 @@ function Choice<V extends string | number>({
   );
 }
 
+/** Applies the display settings to the page. */
+function show(s: SettingsInput) {
+  const html = document.documentElement;
+  html.dataset.theme = s.theme;
+  html.dataset.font = s.font;
+  html.dataset.size = s.textSize;
+  html.lang = s.locale;
+}
+
 export function SettingsForm({ initial, mode }: { initial: SettingsInput; mode: "onboarding" | "settings" }) {
   const [s, setS] = useState(initial);
   const [step, setStep] = useState(0);
   const [pending, start] = useTransition();
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  // What the server has, as far as this tab knows.
+  const base = useRef(initial);
   const [noVoice, setNoVoice] = useState(false);
   const router = useRouter();
   // Texts follow the language being chosen, so the switch is visible at once.
@@ -73,16 +85,13 @@ export function SettingsForm({ initial, mode }: { initial: SettingsInput; mode: 
   const set = <K extends keyof SettingsInput>(k: K, v: SettingsInput[K]) => {
     setS((cur) => ({ ...cur, [k]: v }));
     setSaved(false);
+    setError(null);
   };
 
   // Live preview of display settings.
-  useEffect(() => {
-    const html = document.documentElement;
-    html.dataset.theme = s.theme;
-    html.dataset.font = s.font;
-    html.dataset.size = s.textSize;
-    html.lang = s.locale;
-  }, [s.theme, s.font, s.textSize, s.locale]);
+  useEffect(() => show(s), [s]);
+  // Leaving without saving puts the saved look back.
+  useEffect(() => () => show(base.current), []);
 
   const testVoice = () => {
     if (!ttsSupported()) return setNoVoice(true);
@@ -93,9 +102,26 @@ export function SettingsForm({ initial, mode }: { initial: SettingsInput; mode: 
 
   const save = (finish: boolean) =>
     start(async () => {
-      await saveSettingsAction(s, finish);
-      setSaved(true);
-      router.refresh();
+      setError(null);
+      setSaved(false);
+      const before = base.current;
+      const changed = Object.fromEntries(Object.entries(s).filter(([k, v]) => finish || before[k as keyof SettingsInput] !== v));
+      // Set first: with `finish` the answer is a redirect, which unmounts this form.
+      base.current = s;
+      try {
+        const r = await saveSettingsAction(changed, finish);
+        if (r.ok) {
+          setSaved(true);
+          router.refresh();
+          return;
+        }
+        base.current = before;
+        setError(r.signedOut ? "signedOut" : "somethingWrong");
+      } catch (e) {
+        unstable_rethrow(e); // the redirect to the roadmap
+        base.current = before;
+        setError("notReached");
+      }
     });
 
   const sections: Array<{ title: MessageKey; body: ReactNode }> = [
@@ -224,6 +250,11 @@ export function SettingsForm({ initial, mode }: { initial: SettingsInput; mode: 
         <Eyebrow>{t("onbStep", { n: step + 1, total: sections.length })}</Eyebrow>
         <h1 className="mb-6 text-3xl font-semibold tracking-tight">{t(section.title)}</h1>
         {section.body}
+        {error && (
+          <div className="mt-6">
+            <Alert kind="error">{t(error)}</Alert>
+          </div>
+        )}
         <div className="mt-8 flex justify-between">
           <Button type="button" variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
             {t("back")}
@@ -265,6 +296,7 @@ export function SettingsForm({ initial, mode }: { initial: SettingsInput; mode: 
           {pending ? t("loading") : t("save")}
         </Button>
         {saved && <Alert kind="ok">{t("saved")}</Alert>}
+        {error && <Alert kind="error">{t(error)}</Alert>}
       </div>
     </div>
   );

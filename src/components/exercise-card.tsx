@@ -11,7 +11,6 @@
  */
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { recordAttemptAction, recordFinalHintsAction } from "@/app/actions/progress";
 import { getLessonEntry, getSkill } from "@/content/curriculum";
 import { METAPHORS } from "@/content/metaphors";
 import { MNEMONICS } from "@/content/mnemonics";
@@ -19,6 +18,7 @@ import { getRule } from "@/content/rules";
 import type { Exercise } from "@/content/types";
 import { useT } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/messages";
+import { saveAttempt, saveFinalHints } from "@/lib/save-progress";
 import { checkAnswer, roundHalfAwayFromZero, type CheckResult, type Submission } from "@/math/check";
 import { evaluate, parse } from "@/math/cas";
 import { Visual } from "@/visuals/visual";
@@ -32,8 +32,11 @@ import { StepList, stepsToText } from "./steps";
 import { HINT_EVENT, useCalculatorPolicy } from "./toolbox";
 import { Button } from "./ui";
 
+/** The server refuses longer times; a page left open overnight has them. */
+const MAX_ANSWER_MS = 60 * 60_000;
+
 /** Milliseconds since `start` (kept outside the component: it is only called from event handlers). */
-const msSince = (start: number) => Date.now() - start;
+const msSince = (start: number) => Math.min(Date.now() - start, MAX_ANSWER_MS);
 
 export type ExerciseResult = { correctFirstTry: boolean; hintsUsed: number; skillId: string };
 export type SessionMode = "lesson" | "review" | "final" | "testout";
@@ -104,7 +107,7 @@ export function ExerciseCard({
             : { kind: "choice", index: choice ?? -1 };
 
   const finish = useCallback(() => {
-    if (hints > 0) void recordFinalHintsAction(contextId, exercise.generatorId, hints).catch(() => {});
+    if (hints > 0) saveFinalHints(contextId, exercise.generatorId, hints);
     onFinished({ correctFirstTry: firstTryCorrect === true, hintsUsed: hints, skillId: exercise.skillId });
   }, [onFinished, firstTryCorrect, hints, exercise.skillId, exercise.generatorId, contextId]);
 
@@ -118,7 +121,7 @@ export function ExerciseCard({
       const firstTry = tries === 0;
       setTries((n) => n + 1);
       if (firstTry) setFirstTryCorrect(r.correct);
-      void recordAttemptAction({
+      saveAttempt({
         mode,
         contextId,
         generatorId: exercise.generatorId,
@@ -128,7 +131,7 @@ export function ExerciseCard({
         durationMs: msSince(started.current),
         mistakeId: !r.correct && r.reason === "mistake" ? (r.mistake?.id ?? null) : null,
         firstTry,
-      }).catch(() => {});
+      });
 
       if (r.correct) setStatus("correct");
       else if (isTest) setStatus("revealed");
@@ -149,11 +152,12 @@ export function ExerciseCard({
 
   // "H" shortcut opens the next hint layer.
   useEffect(() => {
-    if (isTest) return;
+    // After the answer a hint no longer helps, but it did count as "used".
+    if (isTest || status !== "answering") return;
     const onHint = () => setHints((h) => Math.min(3, h + 1));
     window.addEventListener(HINT_EVENT, onHint);
     return () => window.removeEventListener(HINT_EVENT, onHint);
-  }, [isTest]);
+  }, [isTest, status]);
 
   const prompt = l(exercise.prompt);
   // Show the "x" button when the expected answer contains a letter.

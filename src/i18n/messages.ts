@@ -25,6 +25,15 @@ export const messages = {
   minutes: { nl: "{n} min", en: "{n} min" },
   somethingWrong: { nl: "Er ging iets mis. Probeer het opnieuw.", en: "Something went wrong. Please try again." },
 
+  notReached: {
+    nl: "Dat lukte niet. Controleer je verbinding en probeer het opnieuw. Lukt het nog niet? Laad de pagina opnieuw.",
+    en: "That did not work. Check your connection and try again. Still not working? Reload the page.",
+  },
+  signedOut: {
+    nl: "Je bent uitgelogd. Log in op een ander tabblad en probeer het dan opnieuw.",
+    en: "You are signed out. Log in on another tab, then try again.",
+  },
+
   // --- Navigation ---
   navLearn: { nl: "Leren", en: "Learn" },
   navReview: { nl: "Herhalen", en: "Review" },
@@ -232,6 +241,20 @@ export const messages = {
   },
   testNoHints: { nl: "Tijdens een toets zijn er geen hints.", en: "There are no hints during a test." },
   question: { nl: "Vraag {n} van {total}", en: "Question {n} of {total}" },
+  leaveConfirm: {
+    nl: "Weet je het zeker? Je antwoorden van deze les gaan dan verloren.",
+    en: "Are you sure? Your answers in this lesson will be lost.",
+  },
+  notSavedTitle: { nl: "Nog niet opgeslagen", en: "Not saved yet" },
+  notSavedOffline: {
+    nl: "Je bent klaar, maar het opslaan lukte niet. Je antwoorden staan nog hier. Controleer je verbinding en probeer het opnieuw.",
+    en: "You are done, but saving did not work. Your answers are still here. Check your connection and try again.",
+  },
+  notSavedSignedOut: {
+    nl: "Je bent klaar, maar je bent uitgelogd. Je antwoorden staan nog hier. Log in op een ander tabblad en sla dan opnieuw op.",
+    en: "You are done, but you are signed out. Your answers are still here. Log in on another tab, then save again.",
+  },
+  saveAgain: { nl: "Opnieuw opslaan", en: "Try again" },
   exitLesson: { nl: "Les verlaten", en: "Leave lesson" },
 
   // --- Calculator ---
@@ -348,9 +371,18 @@ export const messages = {
   adminRole: { nl: "Rol", en: "Role" },
   adminDeleteUser: { nl: "Verwijderen", en: "Delete" },
   adminDeleteConfirm: {
-    nl: "Weet je het zeker? Alle data van deze gebruiker wordt verwijderd.",
-    en: "Are you sure? All data of this user will be deleted.",
+    nl: "{name} ({email}) verwijderen? Alle data van deze gebruiker gaat verloren.",
+    en: "Delete {name} ({email})? All data of this user will be lost.",
   },
+  adminMakeAdminConfirm: {
+    nl: "{name} ({email}) beheerder maken? Een beheerder kan accounts verwijderen en wachtwoorden resetten.",
+    en: "Make {name} ({email}) an admin? An admin can delete accounts and reset passwords.",
+  },
+  adminRemoveAdminConfirm: {
+    nl: "{name} ({email}) geen beheerder meer? Alle open resetlinks werken dan niet meer.",
+    en: "Remove admin rights from {name} ({email})? All open reset links stop working.",
+  },
+  adminCopyFailed: { nl: "Kopieer de link zelf", en: "Copy the link yourself" },
   never: { nl: "nooit", en: "never" },
 
   // --- Answer input ---

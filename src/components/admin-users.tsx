@@ -1,9 +1,10 @@
 "use client";
 /** User table for admins: reset links, roles and deletion. */
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createResetLinkAction, deleteUserAction, setRoleAction } from "@/app/actions/admin";
 import { useT } from "@/i18n/client";
-import { Button } from "./ui";
+import { Alert, Button } from "./ui";
 
 type Row = {
   id: string;
@@ -23,14 +24,45 @@ export function AdminUsers({ users }: { users: Row[] }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const makeLink = (id: string) =>
+  const [copyFailed, setCopyFailed] = useState<string | null>(null);
+  const [error, setError] = useState<"notReached" | "somethingWrong" | null>(null);
+
+  const run = (work: () => Promise<void>) =>
     start(async () => {
+      setError(null);
+      try {
+        await work();
+      } catch (e) {
+        unstable_rethrow(e); // signed out, or no admin any more
+        setError("notReached");
+      }
+    });
+
+  const makeLink = (id: string) =>
+    run(async () => {
       const r = await createResetLinkAction(id);
       if ("path" in r) setLinks((l) => ({ ...l, [id]: `${window.location.origin}${r.path}` }));
+      else setError("somethingWrong");
     });
+
+  const copy = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(links[id]);
+      setCopied(id);
+      setCopyFailed(null);
+    } catch {
+      setCopyFailed(id);
+    }
+  };
+
+  const changeRole = (u: Row, role: "user" | "admin") => {
+    const question = role === "admin" ? "adminMakeAdminConfirm" : "adminRemoveAdminConfirm";
+    if (confirm(t(question, { name: u.name, email: u.email }))) run(() => setRoleAction(u.id, role));
+  };
 
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
+      {error && <Alert kind="error">{t(error)}</Alert>}
       <table className="w-full text-left text-sm">
         <thead className="border-b border-border text-muted">
           <tr>
@@ -57,12 +89,9 @@ export function AdminUsers({ users }: { users: Row[] }) {
                       <Button
                         variant="secondary"
                         className="px-2 py-1 text-xs"
-                        onClick={() => {
-                          void navigator.clipboard.writeText(links[u.id]);
-                          setCopied(u.id);
-                        }}
+                        onClick={() => void copy(u.id)}
                       >
-                        {copied === u.id ? t("adminCopied") : t("adminCopy")}
+                        {copyFailed === u.id ? t("adminCopyFailed") : copied === u.id ? t("adminCopied") : t("adminCopy")}
                       </Button>
                     </div>
                   </div>
@@ -76,7 +105,7 @@ export function AdminUsers({ users }: { users: Row[] }) {
                 <select
                   value={u.role ?? "user"}
                   disabled={u.isSelf || pending}
-                  onChange={(e) => start(() => setRoleAction(u.id, e.target.value as "user" | "admin"))}
+                  onChange={(e) => changeRole(u, e.target.value as "user" | "admin")}
                   className="rounded border border-border bg-surface px-2 py-1"
                   aria-label={t("adminRole")}
                 >
@@ -93,7 +122,7 @@ export function AdminUsers({ users }: { users: Row[] }) {
                     variant="danger"
                     className="px-3 py-1.5 text-sm"
                     disabled={pending}
-                    onClick={() => confirm(t("adminDeleteConfirm")) && start(() => deleteUserAction(u.id))}
+                    onClick={() => confirm(t("adminDeleteConfirm", { name: u.name, email: u.email })) && run(() => deleteUserAction(u.id))}
                   >
                     {t("adminDeleteUser")}
                   </Button>

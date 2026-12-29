@@ -139,7 +139,7 @@ function PanelShell({ title, onClose, children, wide = false }: { title: string;
     <aside
       role="dialog"
       aria-label={title}
-      className={`animate-in fixed right-4 bottom-20 z-40 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-xl border border-border-strong bg-bg p-5 shadow-2xl ${wide ? "w-[27rem]" : "w-[22rem]"}`}
+      className={`animate-in fixed right-4 bottom-20 z-40 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-xl border border-border-strong bg-bg p-5 shadow-2xl ${wide ? "w-[min(27rem,calc(100vw-2rem))]" : "w-[min(22rem,calc(100vw-2rem))]"}`}
     >
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-lg font-semibold">{title}</h2>
@@ -218,7 +218,7 @@ function CalculatorPanel({ open, onClose }: { open: boolean; onClose: () => void
       role="dialog"
       aria-label={t("calculator")}
       hidden={!open}
-      className="fixed top-4 right-4 bottom-20 z-40 flex w-[26rem] flex-col rounded-xl border border-border-strong bg-bg p-5 shadow-2xl"
+      className="fixed top-4 right-4 bottom-20 z-40 flex w-[min(26rem,calc(100vw-2rem))] flex-col overflow-y-auto rounded-xl border border-border-strong bg-bg p-5 shadow-2xl"
     >
       <div className="mb-3 flex shrink-0 items-center justify-between">
         <h2 className="text-lg font-semibold">{t("calculator")}</h2>

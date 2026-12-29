@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-border bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 py-2 sm:px-6 lg:h-16 lg:flex-nowrap lg:py-0">
           <Link href="/learn" aria-label="Lemma">
             <Logo />
           </Link>
@@ -49,7 +49,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-10 pb-28">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-10 pb-28 sm:px-6">{children}</main>
     </div>
   );
 }

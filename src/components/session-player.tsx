@@ -8,7 +8,6 @@
  */
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { completeLessonAction, completeReviewAction, completeTestAction } from "@/app/actions/progress";
 import { makeExercise } from "@/content/generators";
 import { METAPHORS } from "@/content/metaphors";
 import { MNEMONICS } from "@/content/mnemonics";
@@ -16,6 +15,7 @@ import { getRule } from "@/content/rules";
 import type { Difficulty, InfoPanel, Screen } from "@/content/types";
 import { useT } from "@/i18n/client";
 import type { Loc } from "@/i18n/locale";
+import { newFinishId, saveFinish, type Finish } from "@/lib/save-progress";
 import { outcomeFor, worstOutcome, type SkillOutcome } from "@/lib/progress-logic";
 import { ExerciseCard, type ExerciseResult, type SessionMode } from "./exercise-card";
 import { IconCross, IconExample, IconExplain, IconInfo, IconLock, IconRule } from "./icons";
@@ -42,9 +42,19 @@ export type SessionProps = {
 };
 
 type Summary = { correct: number; total: number; hints: number; xp: number; passed?: boolean };
+type Unsaved = { finish: Finish; score: Omit<Summary, "xp">; signedOut: boolean };
 
-export function SessionPlayer(props: SessionProps) {
+/** A longer pause on one step is a break, not practice. */
+const MAX_STEP_SECONDS = 10 * 60;
+/** The server refuses longer sessions. */
+const MAX_SESSION_SECONDS = 4 * 3600;
+
+export function SessionPlayer(latest: SessionProps) {
   const { t, l } = useT();
+  // The page picks new random questions each time the server renders it, also
+  // when Next refreshes it in the background (a renewed session cookie does
+  // that). The questions of a lesson that has started must not change.
+  const [props] = useState(latest);
   const screens = props.screens ?? [];
   const exercises = useMemo(
     () => props.items.map((it, i) => makeExercise(it.generatorId, it.difficulty, `${props.seed}:${i}`)),
@@ -55,11 +65,18 @@ export function SessionPlayer(props: SessionProps) {
   const [results, setResults] = useState<ExerciseResult[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [saving, setSaving] = useState(false);
+  const [unsaved, setUnsaved] = useState<Unsaved | null>(null);
   const [showInfo, setShowInfo] = useState(false);
-  const startedAt = useRef(0);
+  const stepStarted = useRef(0);
+  const practised = useRef(0);
   useEffect(() => {
-    startedAt.current = Date.now();
+    stepStarted.current = Date.now();
   }, []);
+  const countStep = () => {
+    const now = Date.now();
+    practised.current += Math.min(Math.max(0, (now - stepStarted.current) / 1000), MAX_STEP_SECONDS);
+    stepStarted.current = now;
+  };
   const primary = useRef<() => void>(() => {});
   const registerPrimary = useCallback((fn: () => void) => {
     primary.current = fn;
@@ -84,41 +101,57 @@ export function SessionPlayer(props: SessionProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const finishSession = async (all: ExerciseResult[]) => {
+  // Closing or reloading the page now would throw answers away: ask first.
+  const atRisk = (results.length > 0 && !summary) || saving || !!unsaved;
+  useEffect(() => {
+    if (!atRisk) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [atRisk]);
+
+  const store = async (finish: Finish, score: Omit<Summary, "xp">) => {
     setSaving(true);
+    const answer = await saveFinish(finish);
+    setSaving(false);
+    if (answer.ok) {
+      setUnsaved(null);
+      setSummary({ ...score, ...answer.result });
+    } else setUnsaved({ finish, score, signedOut: answer.signedOut });
+  };
+
+  const finishSession = (all: ExerciseResult[]) => {
     const correct = all.filter((r) => r.correctFirstTry).length;
     const hints = all.filter((r) => r.hintsUsed > 0).length;
-    const seconds = Math.round((Date.now() - startedAt.current) / 1000);
+    const seconds = Math.min(Math.round(practised.current), MAX_SESSION_SECONDS);
     // One spaced-repetition rating per skill: the worst outcome counts.
     const perSkill: Record<string, SkillOutcome[]> = {};
     for (const r of all) (perSkill[r.skillId] ??= []).push(outcomeFor(r.correctFirstTry, r.hintsUsed));
     const outcomes = Object.fromEntries(Object.entries(perSkill).map(([k, v]) => [k, worstOutcome(v)]));
 
-    try {
-      if (props.mode === "lesson") {
-        const { xp } = await completeLessonAction({ lessonId: props.contextId, correctFirstTry: correct, total: all.length, seconds }, outcomes);
-        setSummary({ correct, total: all.length, hints, xp });
-      } else if (props.mode === "review") {
-        const { xp } = await completeReviewAction({ correct, total: all.length, seconds }, outcomes);
-        setSummary({ correct, total: all.length, hints, xp });
-      } else {
-        const r = await completeTestAction({ unitId: props.contextId, mode: props.mode, correct, total: all.length, seconds }, outcomes);
-        setSummary({ correct, total: all.length, hints, xp: r.xp, passed: r.passed });
-      }
-    } catch {
-      setSummary({ correct, total: all.length, hints, xp: 0 });
-    } finally {
-      setSaving(false);
-    }
+    const score = { correct, total: all.length, hints };
+    const finishId = newFinishId();
+    void store(
+      props.mode === "lesson"
+        ? { kind: "lesson", data: { lessonId: props.contextId, correctFirstTry: correct, total: all.length, seconds }, outcomes, finishId }
+        : props.mode === "review"
+          ? { kind: "review", data: { correct, total: all.length, seconds }, outcomes, finishId }
+          : { kind: "test", data: { unitId: props.contextId, mode: props.mode, correct, total: all.length, seconds }, outcomes, finishId },
+      score,
+    );
   };
 
   const onExerciseDone = (r: ExerciseResult) => {
+    countStep();
     const all = [...results, r];
     setResults(all);
-    if (index + 1 >= total) void finishSession(all);
+    if (index + 1 >= total) finishSession(all);
     else setIndex(index + 1);
   };
 
+  if (unsaved) {
+    return <UnsavedView signedOut={unsaved.signedOut} saving={saving} onRetry={() => void store(unsaved.finish, unsaved.score)} />;
+  }
   if (summary || saving) return <SummaryView summary={summary} mode={props.mode} saving={saving} />;
 
   const exerciseIndex = index - screens.length;
@@ -126,7 +159,14 @@ export function SessionPlayer(props: SessionProps) {
     <div className="mx-auto max-w-3xl">
       {/* Top bar: leave, progress, info */}
       <div className="mb-10 flex items-center gap-4">
-        <Link href="/learn" aria-label={t("exitLesson")} className="text-muted hover:text-fg">
+        <Link
+          href="/learn"
+          aria-label={t("exitLesson")}
+          className="text-muted hover:text-fg"
+          onClick={(e) => {
+            if (atRisk && !confirm(t("leaveConfirm"))) e.preventDefault();
+          }}
+        >
           <IconCross />
         </Link>
         <ProgressBar value={index / total} label={l(props.title)} />
@@ -144,7 +184,10 @@ export function SessionPlayer(props: SessionProps) {
           key={index}
           screen={screens[index]}
           registerPrimary={registerPrimary}
-          onNext={() => setIndex(index + 1)}
+          onNext={() => {
+            countStep();
+            setIndex(index + 1);
+          }}
           calculatorOff={props.calculator === "off" ? props.calculatorOffReason : undefined}
           first={index === 0}
         />
@@ -352,6 +395,29 @@ function InfoView({ info, onClose }: { info: InfoPanel; onClose: () => void }) {
         ))}
       </dl>
     </section>
+  );
+}
+
+/** The session is finished but the server does not have it yet. Nothing is lost while this is open. */
+function UnsavedView({ signedOut, saving, onRetry }: { signedOut: boolean; saving: boolean; onRetry: () => void }) {
+  const { t } = useT();
+  return (
+    <div className="mx-auto max-w-lg space-y-6 py-10 text-center">
+      <h1 className="text-4xl font-semibold tracking-tight">{t("notSavedTitle")}</h1>
+      <p role="alert" className="text-lg">
+        {t(signedOut ? "notSavedSignedOut" : "notSavedOffline")}
+      </p>
+      <div className="flex flex-wrap justify-center gap-3">
+        {signedOut && (
+          <a href="/login" target="_blank" className="inline-block rounded-lg border border-border-strong px-5 py-2.5 font-semibold hover:border-fg">
+            {t("login")}
+          </a>
+        )}
+        <Button onClick={onRetry} disabled={saving} autoFocus>
+          {saving ? t("loading") : t("saveAgain")}
+        </Button>
+      </div>
+    </div>
   );
 }
 

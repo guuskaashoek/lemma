@@ -4,17 +4,17 @@
  * server (Zod); the browser only adds basic `required` / `minLength` hints.
  */
 import Link from "next/link";
-import { useActionState } from "react";
 import { loginAction, registerAction, resetPasswordAction } from "@/app/actions/auth";
 import { useT } from "@/i18n/client";
 import { PASSWORD_MIN } from "@/lib/validation";
 import { Alert, Button, Field } from "./ui";
+import { useFormAction } from "./use-form-action";
 
 export function LoginForm() {
   const { t } = useT();
-  const [state, action, pending] = useActionState(loginAction, undefined);
+  const { state, form, pending } = useFormAction(loginAction);
   return (
-    <form action={action} className="space-y-5">
+    <form {...form} className="space-y-5">
       <h1 className="text-3xl font-semibold tracking-tight">{t("login")}</h1>
       {state?.error && <Alert kind="error">{state.error}</Alert>}
       <Field label={t("email")} name="email" type="email" autoComplete="email" required />
@@ -35,9 +35,9 @@ export function LoginForm() {
 
 export function RegisterForm() {
   const { t } = useT();
-  const [state, action, pending] = useActionState(registerAction, undefined);
+  const { state, form, pending } = useFormAction(registerAction);
   return (
-    <form action={action} className="space-y-5">
+    <form {...form} className="space-y-5">
       <h1 className="text-3xl font-semibold tracking-tight">{t("register")}</h1>
       {state?.error && <Alert kind="error">{state.error}</Alert>}
       <Field label={t("name")} name="name" autoComplete="given-name" required maxLength={80} />
@@ -67,7 +67,7 @@ export function RegisterForm() {
 
 export function ResetForm({ token }: { token: string }) {
   const { t } = useT();
-  const [state, action, pending] = useActionState(resetPasswordAction, undefined);
+  const { state, form, pending } = useFormAction(resetPasswordAction);
   if (state?.ok) {
     return (
       <div className="space-y-5">
@@ -79,7 +79,7 @@ export function ResetForm({ token }: { token: string }) {
     );
   }
   return (
-    <form action={action} className="space-y-5">
+    <form {...form} className="space-y-5">
       <h1 className="text-3xl font-semibold tracking-tight">{t("resetTitle")}</h1>
       {state?.error && <Alert kind="error">{state.error}</Alert>}
       <input type="hidden" name="token" value={token} />
