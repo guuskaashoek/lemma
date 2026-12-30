@@ -181,7 +181,7 @@ export function ExerciseCard({
       </div>
       {calcPolicy === "off" && (
         <p className="flex items-center gap-2 text-sm text-muted">
-          <IconLock width={16} height={16} /> {calculatorOffReason ?? t("calcOff")}
+          <IconLock width={16} height={16} /> <Inline text={calculatorOffReason ?? t("calcOff")} />
         </p>
       )}
       {exercise.latex && (
@@ -410,7 +410,7 @@ function RuleHint({ exercise }: { exercise: Exercise }) {
       )}
       {card && (
         <Link href={`/rules#${card.id}`} target="_blank" className="inline-flex items-center gap-2 underline underline-offset-4">
-          <IconRule width={18} height={18} /> {t("rule")}: {l(card.name)}
+          <IconRule width={18} height={18} /> {t("rule")}: <Inline text={l(card.name)} />
         </Link>
       )}
     </div>
@@ -520,7 +520,7 @@ function Feedback({
             <>
               {" · "}
               <Link href={`/rules#${oldRule.id}`} target="_blank" className="underline underline-offset-4">
-                {t("rule")}: {l(oldRule.name)}
+                {t("rule")}: <Inline text={l(oldRule.name)} />
               </Link>
             </>
           )}

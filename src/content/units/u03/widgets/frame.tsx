@@ -64,7 +64,7 @@ export function PlaneFrame({ f, label, children, overlay }: { f: Frame; label: s
   return (
     <svg
       viewBox={`${-PAD} ${-PAD} ${f.W + 2 * PAD} ${f.H + 2 * PAD}`}
-      className="mx-auto block max-h-[28rem] w-full max-w-xl touch-none select-none rounded-lg border border-border bg-surface"
+      className="mx-auto block max-h-[28rem] w-full max-w-xl select-none rounded-lg border border-border bg-surface"
       role="img"
       aria-label={label}
     >

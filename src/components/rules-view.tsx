@@ -7,7 +7,7 @@ import { METAPHORS } from "@/content/metaphors";
 import { RULES } from "@/content/rules";
 import { useT } from "@/i18n/client";
 import { IconRule } from "./icons";
-import { Formula, RichText } from "./math";
+import { Formula, Inline, RichText } from "./math";
 import { MnemonicCard } from "./session-player";
 import { SpeakButton } from "./speak-button";
 import { StepList, stepsToText } from "./steps";
@@ -24,7 +24,7 @@ export function RulesView() {
           <article key={r.id} id={r.id} className="scroll-mt-24 rounded-xl border border-border p-6 target:border-fg">
             <div className="flex items-start justify-between gap-4">
               <h2 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                <IconRule /> {l(r.name)}
+                <IconRule /> <Inline text={l(r.name)} />
               </h2>
               <SpeakButton text={`${l(r.name)}. ${l(r.statement)}`} />
             </div>

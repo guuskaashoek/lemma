@@ -90,7 +90,7 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   redirect("/learn");
 }
 
-export async function logoutAction(): Promise<void> {
+export async function logoutAction(): Promise<FormState> {
   await auth.api.signOut({ headers: await headers() });
   redirect("/login");
 }

@@ -124,7 +124,7 @@ export function Parabola({ props }: { props: Record<string, unknown> }) {
       <div className="text-center text-2xl">
         <Tex latex={`y=${quadTex(ta, tb, tc)}`} />
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-none rounded-lg border border-border bg-surface select-none" role="img" aria-label={l({ nl: "Grafiek van een parabool", en: "Graph of a parabola" })}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-lg border border-border bg-surface select-none" role="img" aria-label={l({ nl: "Grafiek van een parabool", en: "Graph of a parabola" })}>
         <defs>
           <clipPath id={clip}>
             <rect x={0} y={0} width={W} height={H} />

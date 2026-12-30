@@ -241,6 +241,10 @@ export const messages = {
   },
   testNoHints: { nl: "Tijdens een toets zijn er geen hints.", en: "There are no hints during a test." },
   question: { nl: "Vraag {n} van {total}", en: "Question {n} of {total}" },
+  fieldLoading: {
+    nl: "Het antwoordveld laadt nog niet. Controleer je verbinding, we blijven het proberen.",
+    en: "The answer field has not loaded yet. Check your connection, we keep trying.",
+  },
   leaveConfirm: {
     nl: "Weet je het zeker? Je antwoorden van deze les gaan dan verloren.",
     en: "Are you sure? Your answers in this lesson will be lost.",

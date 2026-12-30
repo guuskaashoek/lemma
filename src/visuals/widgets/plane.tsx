@@ -77,11 +77,13 @@ export function PlaneWidget({ x, y, graphs = [], points = [], tracer, slope, are
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full touch-none rounded-lg border border-border bg-surface select-none"
+        // A finger moves the point sideways and still scrolls the page up and down.
+        className={`w-full rounded-lg border border-border bg-surface select-none ${tracer ? "touch-pan-y" : ""}`}
         role="img"
         aria-label={t("planeAria")}
         onPointerMove={(e) => dragging && tracer && setTx(Math.max(x[0], Math.min(x[1], toData(e.clientX))))}
         onPointerUp={() => setDragging(false)}
+        onPointerCancel={() => setDragging(false)}
         onPointerLeave={() => setDragging(false)}
       >
         {gridXs.map((v) => (
@@ -162,11 +164,13 @@ export function PlaneWidget({ x, y, graphs = [], points = [], tracer, slope, are
               />
             )}
             <line x1={sx(tx)} y1={sy(ty)} x2={sx(tx)} y2={sy(0)} stroke="var(--muted)" strokeDasharray="4 4" />
+            <circle cx={sx(tx)} cy={sy(ty)} r={10} fill="var(--c-hl)" />
+            {/* What you grab is wider than what you see: on a phone the point is 8 pixels. */}
             <circle
               cx={sx(tx)}
               cy={sy(ty)}
-              r={10}
-              fill="var(--c-hl)"
+              r={38}
+              fill="transparent"
               className="cursor-grab"
               tabIndex={0}
               role="slider"

@@ -15,11 +15,13 @@ import { getRule } from "@/content/rules";
 import type { Difficulty, InfoPanel, Screen } from "@/content/types";
 import { useT } from "@/i18n/client";
 import type { Loc } from "@/i18n/locale";
+import { guardBack } from "@/lib/back-guard";
 import { newFinishId, saveFinish, type Finish } from "@/lib/save-progress";
 import { outcomeFor, worstOutcome, type SkillOutcome } from "@/lib/progress-logic";
 import { ExerciseCard, type ExerciseResult, type SessionMode } from "./exercise-card";
 import { IconCross, IconExample, IconExplain, IconInfo, IconLock, IconRule } from "./icons";
 import { Formula, Inline, RichText } from "./math";
+import { preloadMathInput } from "./math-input";
 import { SpeakButton } from "./speak-button";
 import { StepList, stepsToText } from "./steps";
 import { useCalculatorPolicy } from "./toolbox";
@@ -50,7 +52,7 @@ const MAX_STEP_SECONDS = 10 * 60;
 const MAX_SESSION_SECONDS = 4 * 3600;
 
 export function SessionPlayer(latest: SessionProps) {
-  const { t, l } = useT();
+  const { t, l, locale } = useT();
   // The page picks new random questions each time the server renders it, also
   // when Next refreshes it in the background (a renewed session cookie does
   // that). The questions of a lesson that has started must not change.
@@ -72,6 +74,8 @@ export function SessionPlayer(latest: SessionProps) {
   useEffect(() => {
     stepStarted.current = Date.now();
   }, []);
+  // While the explanation is read, so the answer fields are there on time.
+  useEffect(() => preloadMathInput(locale), [locale]);
   const countStep = () => {
     const now = Date.now();
     practised.current += Math.min(Math.max(0, (now - stepStarted.current) / 1000), MAX_STEP_SECONDS);
@@ -92,6 +96,8 @@ export function SessionPlayer(latest: SessionProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Holding the key down would check, and then skip the feedback at once.
+      if (e.repeat) return e.preventDefault();
       const el = e.target as HTMLElement;
       if (["BUTTON", "A", "INPUT", "TEXTAREA", "SELECT", "MATH-FIELD"].includes(el.tagName)) return;
       e.preventDefault();
@@ -101,14 +107,18 @@ export function SessionPlayer(latest: SessionProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Closing or reloading the page now would throw answers away: ask first.
+  // Closing, reloading or going back now would throw answers away: ask first.
   const atRisk = (results.length > 0 && !summary) || saving || !!unsaved;
   useEffect(() => {
     if (!atRisk) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [atRisk]);
+    const stopGuard = guardBack(() => confirm(t("leaveConfirm")));
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+      stopGuard();
+    };
+  }, [atRisk, t]);
 
   const store = async (finish: Finish, score: Omit<Summary, "xp">) => {
     setSaving(true);
@@ -246,7 +256,7 @@ function ScreenView({
     <div className="animate-in space-y-6">
       {first && calculatorOff && (
         <p className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm text-muted">
-          <IconLock width={16} height={16} /> {l(calculatorOff)}
+          <IconLock width={16} height={16} /> <Inline text={l(calculatorOff)} />
         </p>
       )}
       <div className="flex items-center justify-between gap-4">
@@ -256,7 +266,9 @@ function ScreenView({
         </span>
         <SpeakButton primary text={speakText} />
       </div>
-      <h1 className="text-3xl font-semibold tracking-tight">{l(screen.title)}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">
+        <Inline text={l(screen.title)} />
+      </h1>
 
       {screen.kind === "explain" ? (
         <>
@@ -276,7 +288,7 @@ function ScreenView({
           )}
           {screen.ruleId && getRule(screen.ruleId) && (
             <Link href={`/rules#${screen.ruleId}`} target="_blank" className="inline-flex items-center gap-2 underline underline-offset-4">
-              <IconRule width={18} height={18} /> {t("rule")}: {l(getRule(screen.ruleId)!.name)}
+              <IconRule width={18} height={18} /> {t("rule")}: <Inline text={l(getRule(screen.ruleId)!.name)} />
             </Link>
           )}
         </>

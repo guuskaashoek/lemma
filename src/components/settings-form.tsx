@@ -12,7 +12,7 @@ import { saveSettingsAction } from "@/app/actions/settings";
 import { fill, type Locale } from "@/i18n/locale";
 import { messages, type MessageKey } from "@/i18n/messages";
 import { richTextToSpeech } from "@/math/speech";
-import { pickVoice, speak, ttsSupported } from "@/lib/tts";
+import { hasVoice, speak } from "@/lib/tts";
 import type { SettingsInput } from "@/lib/validation";
 import { Alert, Button, Eyebrow } from "./ui";
 
@@ -94,8 +94,7 @@ export function SettingsForm({ initial, mode }: { initial: SettingsInput; mode: 
   useEffect(() => () => show(base.current), []);
 
   const testVoice = () => {
-    if (!ttsSupported()) return setNoVoice(true);
-    setNoVoice(!pickVoice(s.locale));
+    void hasVoice(s.locale).then((found) => setNoVoice(!found));
     const sample = s.locale === "nl" ? "Bereken $x^2+2x$ voor $x=3$." : "Work out $x^2+2x$ for $x=3$.";
     speak(richTextToSpeech(sample, s.locale), s.locale, s.ttsRate);
   };

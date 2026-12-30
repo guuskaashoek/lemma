@@ -28,7 +28,7 @@ import {
   IconPractice,
   IconRule,
 } from "./icons";
-import { Formula } from "./math";
+import { Formula, Inline } from "./math";
 import { SPEAK_EVENT } from "./speak-button";
 
 /** Fired by the "H" shortcut; the active exercise opens its next hint. */
@@ -230,7 +230,9 @@ function CalculatorPanel({ open, onClose }: { open: boolean; onClose: () => void
       {!policy.allowed ? (
         <div className="flex items-start gap-3 rounded-lg border border-border p-4">
           <IconLock className="mt-1 shrink-0" />
-          <p>{policy.reason ?? t("calcOff")}</p>
+          <p>
+            <Inline text={policy.reason ?? t("calcOff")} />
+          </p>
         </div>
       ) : (
         <>

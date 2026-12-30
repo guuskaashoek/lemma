@@ -6,6 +6,7 @@
 import katex from "katex";
 import Link from "next/link";
 import { Fragment, useMemo, type ReactNode } from "react";
+import { RULE_LINK } from "@/content/rule-links";
 import { getRule } from "@/content/rules";
 import { useT } from "@/i18n/client";
 import type { Locale } from "@/i18n/locale";
@@ -56,7 +57,7 @@ export function RichText({ text, className = "" }: { text: string; className?: s
 /** Inline rich text without paragraph wrapping. */
 export function Inline({ text }: { text: string }) {
   const { l } = useT();
-  const parts = text.split(/(\$[^$]+\$|\*\*[^*]+\*\*|\[\[rule:[\w-]+\]\])/g);
+  const parts = text.split(/(\$[^$]+\$|\*\*[^*]+\*\*|\[\[rule:[\w.-]+\]\])/g);
   return (
     <>
       {parts.map((part, i): ReactNode => {
@@ -70,12 +71,12 @@ export function Inline({ text }: { text: string }) {
             </strong>
           );
         }
-        const rule = part.match(/^\[\[rule:([\w-]+)\]\]$/);
+        const rule = part.match(RULE_LINK);
         if (rule) {
           const card = getRule(rule[1]);
           return (
-            <Link key={i} href={`/rules#${rule[1]}`} className="underline underline-offset-4">
-              {card ? l(card.name) : rule[1]}
+            <Link key={i} href={`/rules#${rule[1]}`} target="_blank" className="underline underline-offset-4">
+              {card ? <Inline text={l(card.name)} /> : rule[1]}
             </Link>
           );
         }

@@ -3,9 +3,9 @@
  * streak and today's XP.
  */
 import Link from "next/link";
-import { logoutAction } from "@/app/actions/auth";
 import { IconFlame } from "@/components/icons";
 import { Logo } from "@/components/logo";
+import { LogoutButton } from "@/components/logout-button";
 import { NavLinks } from "@/components/nav-links";
 import { getT } from "@/i18n/server";
 import { countDueSkills, getDailySummary } from "@/lib/progress";
@@ -43,9 +43,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <span className="text-muted" title={t("dailyGoal")}>
               {daily.xpToday} / {daily.dailyGoalXp} XP
             </span>
-            <form action={logoutAction}>
-              <button className="text-muted hover:text-fg">{t("logout")}</button>
-            </form>
+            <LogoutButton />
           </div>
         </div>
       </header>

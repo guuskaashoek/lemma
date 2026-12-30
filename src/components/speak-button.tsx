@@ -3,7 +3,7 @@
  * Read-aloud button. Formulas inside the text are read as spoken maths.
  * Hidden when the user turned read-aloud off in the settings.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePrefs, useT } from "@/i18n/client";
 import { richTextToSpeech } from "@/math/speech";
 import { speak, stopSpeaking, ttsSupported } from "@/lib/tts";
@@ -21,17 +21,27 @@ export function SpeakButton({ text, primary = false }: { text: string | (() => s
   // False on the server, real value in the browser (no hydration mismatch).
   const supported = useSyncExternalStore(noopSubscribe, ttsSupported, () => false);
 
-  useEffect(() => () => stopSpeaking(), []);
+  // Leaving stops the reading, but only what this button started.
+  const mine = useRef(false);
+  useEffect(
+    () => () => {
+      if (mine.current) stopSpeaking();
+    },
+    [],
+  );
 
   const toggle = () => {
     if (speaking) {
       stopSpeaking();
-      setSpeaking(false);
       return;
     }
     const raw = typeof text === "function" ? text() : text;
+    speak(richTextToSpeech(raw, locale), locale, ttsRate, () => {
+      mine.current = false;
+      setSpeaking(false);
+    });
+    mine.current = true;
     setSpeaking(true);
-    speak(richTextToSpeech(raw, locale), locale, ttsRate, () => setSpeaking(false));
   };
 
   // The primary button on a screen listens to the global "S" shortcut.

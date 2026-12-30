@@ -7,6 +7,7 @@
  * hears exactly what is on screen. Numbers stay digits: the speech engine
  * pronounces them in the right language, including the Dutch decimal comma.
  */
+import { ruleLinksToNames } from "@/content/rule-links";
 import type { Locale } from "@/i18n/locale";
 import { ce, type MathJson } from "./cas";
 import { stripMarkup } from "./normalize";
@@ -308,7 +309,7 @@ export function latexToSpeech(latex: string, locale: Locale): string {
   }
   return tidy(
     latex
-      .replace(/\\[a-zA-Z]+/g, " ")
+      .replace(/\\([a-zA-Z]+|[ ,;:!])/g, " ")
       .replace(/[{}^_]/g, " ")
       .replace(/\s+/g, " "),
   );
@@ -320,7 +321,7 @@ export function latexToSpeech(latex: string, locale: Locale): string {
  */
 export function richTextToSpeech(text: string, locale: Locale): string {
   return tidy(
-    text
+    ruleLinksToNames(text, locale)
       .split(/(\$[^$]+\$)/g)
       .map((part) => (part.startsWith("$") ? latexToSpeech(part.slice(1, -1), locale) : stripInlineMarkdown(part)))
       .join(""),

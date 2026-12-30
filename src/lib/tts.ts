@@ -29,20 +29,54 @@ export function pickVoice(locale: Locale): SpeechSynthesisVoice | null {
   );
 }
 
-/** Speaks a text. Calls `onEnd` when finished or stopped. */
+/**
+ * Whether there is a voice for a locale. Browsers load the list in the
+ * background, so an empty one only counts after a second.
+ */
+export async function hasVoice(locale: Locale): Promise<boolean> {
+  if (!ttsSupported()) return false;
+  const synth = window.speechSynthesis;
+  if (!synth.getVoices().length) {
+    await new Promise<void>((resolve) => {
+      synth.addEventListener("voiceschanged", () => resolve(), { once: true });
+      setTimeout(resolve, 1000);
+    });
+  }
+  return !!pickVoice(locale);
+}
+
+/**
+ * What is being read now. Browsers report a stopped text late, or never, so the
+ * button that started it is told here. Keeping the utterance also stops Chrome
+ * from throwing it away halfway, after which its end is never reported.
+ */
+let current: { utterance: SpeechSynthesisUtterance; onEnd?: () => void } | null = null;
+
+/** Speaks a text. Calls `onEnd` once, when finished or stopped. */
 export function speak(text: string, locale: Locale, rate: number, onEnd?: () => void): void {
   if (!ttsSupported()) return;
-  window.speechSynthesis.cancel();
+  stopSpeaking();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = LANG[locale];
   u.rate = rate;
   const voice = pickVoice(locale);
   if (voice) u.voice = voice;
-  u.onend = () => onEnd?.();
-  u.onerror = () => onEnd?.();
+  const mine = { utterance: u, onEnd };
+  const ended = () => {
+    if (current !== mine) return;
+    current = null;
+    onEnd?.();
+  };
+  u.onend = ended;
+  u.onerror = ended;
+  current = mine;
   window.speechSynthesis.speak(u);
 }
 
 export function stopSpeaking(): void {
-  if (ttsSupported()) window.speechSynthesis.cancel();
+  if (!ttsSupported()) return;
+  const stopped = current;
+  current = null;
+  window.speechSynthesis.cancel();
+  stopped?.onEnd?.();
 }

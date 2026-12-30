@@ -7,9 +7,13 @@
  * - Enter submits (handled by the parent through `onEnter`).
  * - A symbol bar under the field inserts fractions, powers, roots, brackets.
  * MathLive is loaded lazily because it only works in the browser.
+ *
+ * MathLive never lets a phone open its own keyboard, so on a touch screen its
+ * maths keyboard has to open: without it nothing can be typed there at all.
  */
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/i18n/client";
+import type { Locale } from "@/i18n/locale";
 import { Formula } from "./math";
 
 type MathfieldLike = HTMLElement & {
@@ -35,7 +39,26 @@ const SYMBOLS: Array<{ id: string; label: string; insert: string; needsVariable?
   { id: "pi", label: "\\pi", insert: "\\pi" },
 ];
 
+/** The keyboard on a touch screen: what the answers need, and nothing else. */
+const KEYS = {
+  label: "123",
+  displayEditToolbar: false,
+  rows: [
+    [{ latex: "x" }, { latex: "y" }, "[7]", "[8]", "[9]", "[/]", { latex: "#@^{#?}", label: "aᵇ" }, "[backspace]"],
+    [{ latex: "<" }, { latex: ">" }, "[4]", "[5]", "[6]", "[*]", { latex: "\\sqrt{#0}", label: "√" }, "[(]"],
+    [{ latex: "\\le", label: "≤" }, { latex: "\\ge", label: "≥" }, "[1]", "[2]", "[3]", "[-]", { latex: "\\pi" }, "[)]"],
+    ["[left]", "[right]", "[0]", "[.]", "[=]", "[+]", { label: "[action]", width: 2 as const }],
+  ],
+};
+
+/** A finger and no mouse: a phone or tablet. */
+const isTouchScreen = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+
 let configured: Promise<void> | null = null;
+
+function separator(locale: Locale): "," | "." {
+  return locale === "nl" ? "," : ".";
+}
 
 /** Loads MathLive once and applies the global configuration. */
 function loadMathLive(decimal: "," | "."): Promise<void> {
@@ -45,10 +68,20 @@ function loadMathLive(decimal: "," | "."): Promise<void> {
     MathfieldElement.plonkSound = null;
     MathfieldElement.keypressSound = null;
   });
+  // A download that failed must not be remembered as the answer.
+  configured.catch(() => (configured = null));
   return configured.then(async () => {
     const { MathfieldElement } = await import("mathlive");
+    if (MathfieldElement.decimalSeparator === decimal && window.mathVirtualKeyboard.layouts[0] === KEYS) return;
     MathfieldElement.decimalSeparator = decimal;
+    // After the separator: the keyboard prints it on its key.
+    window.mathVirtualKeyboard.layouts = [KEYS, "alphabetic"];
   });
+}
+
+/** Fetches MathLive early. A failure is no problem: the field itself tries again. */
+export function preloadMathInput(locale: Locale): void {
+  loadMathLive(separator(locale)).catch(() => {});
 }
 
 export function MathInput({
@@ -77,6 +110,7 @@ export function MathInput({
   const ref = useRef<MathfieldLike>(null);
   const { locale, t } = useT();
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   // Keep the latest callbacks without re-binding listeners.
   const handlers = useRef({ onChange, onEnter });
   // Last value the field itself reported. Used so we never overwrite what the
@@ -88,16 +122,29 @@ export function MathInput({
 
   useEffect(() => {
     let cancelled = false;
-    loadMathLive(locale === "nl" ? "," : ".").then(() => !cancelled && setReady(true));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Keeps trying: without this field the lesson cannot go on.
+    const load = (pause: number) =>
+      loadMathLive(separator(locale)).then(
+        () => !cancelled && setReady(true),
+        () => {
+          if (cancelled) return;
+          setFailed(true);
+          timer = setTimeout(() => void load(Math.min(pause * 2, 10_000)), pause);
+        },
+      );
+    void load(1000);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [locale]);
 
   useEffect(() => {
     const mf = ref.current;
     if (!ready || !mf) return;
-    mf.mathVirtualKeyboardPolicy = "manual";
+    const touch = isTouchScreen();
+    mf.mathVirtualKeyboardPolicy = touch ? "auto" : "manual";
     mf.smartFence = true;
     mf.menuItems = [];
     const onInput = () => {
@@ -108,13 +155,23 @@ export function MathInput({
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         e.stopPropagation();
-        handlers.current.onEnter?.();
+        // Holding the key down would check, and then skip the feedback at once.
+        if (!e.repeat) handlers.current.onEnter?.();
       }
     };
+    // Enter on the touch keyboard is not a key press.
+    const onTouchEnter = (e: Event) => {
+      if ((e as InputEvent).inputType !== "insertLineBreak") return;
+      e.preventDefault();
+      handlers.current.onEnter?.();
+    };
+    mf.addEventListener("beforeinput", onTouchEnter);
     mf.addEventListener("input", onInput);
     mf.addEventListener("keydown", onKey, true);
-    if (autoFocus) setTimeout(() => mf.focus(), 30);
+    // On a touch screen the keyboard would cover the question before it is read.
+    if (autoFocus && !touch) setTimeout(() => mf.focus(), 30);
     return () => {
+      mf.removeEventListener("beforeinput", onTouchEnter);
       mf.removeEventListener("input", onInput);
       mf.removeEventListener("keydown", onKey, true);
     };
@@ -143,7 +200,9 @@ export function MathInput({
         {ready ? (
           <math-field ref={ref as never} aria-label={label} {...(disabled ? { "read-only": "" } : {})} />
         ) : (
-          <div className="h-[3.4rem] rounded-[10px] border border-border-strong bg-surface" aria-hidden />
+          <div className="flex h-[3.4rem] items-center rounded-[10px] border border-border-strong bg-surface px-4 text-sm text-muted">
+            {failed && <span role="alert">{t("fieldLoading")}</span>}
+          </div>
         )}
       </div>
       {toolbar && !disabled && (
