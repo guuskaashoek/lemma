@@ -7,7 +7,7 @@
  * the server action itself.
  */
 import { unstable_rethrow } from "next/navigation";
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { FormState } from "@/app/actions/auth";
 import { useT } from "@/i18n/client";
 
@@ -36,5 +36,10 @@ export function useFormAction(serverAction: (prev: FormState, form: FormData) =>
     });
   };
 
-  return { state: answer ? answer.state : posted, pending, form: { action, onSubmit } };
+  // Holding Enter is one press: a wrong password used to go out again and again until the account was locked.
+  const onKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key === "Enter" && e.repeat) e.preventDefault();
+  };
+
+  return { state: answer ? answer.state : posted, pending, form: { action, onSubmit, onKeyDown } };
 }
