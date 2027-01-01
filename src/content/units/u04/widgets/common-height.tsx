@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { gcd } from "@/math/latex";
 import { Btn, MOTION, Tex, UI, useLoc } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 type Term = [number, string];
 
@@ -39,6 +40,7 @@ export function CommonHeight({ props }: { props: Record<string, unknown> }) {
   const max = Math.max(1, ...terms.map(([c]) => Math.abs(c)));
   const best = terms.reduce((g, [c]) => gcd(g, c), 0);
   const allX = terms.every(([, v]) => v !== "");
+  const narrow = useNarrow();
   const [rows, setRows] = useState(1);
   const [withX, setWithX] = useState(false);
 
@@ -50,7 +52,10 @@ export function CommonHeight({ props }: { props: Record<string, unknown> }) {
   // Drawing: each pile is a grid of `rows` rows, filled column by column.
   const cell = Math.max(14, Math.min(30, 260 / Math.max(6, Math.ceil(max / rows) * terms.length + 2)));
   const gap = cell * 1.4;
-  const widths = terms.map(([c]) => Math.ceil(Math.abs(c) / rows) * cell + gap);
+  const drawn = terms.map(([c]) => Math.ceil(Math.abs(c) / rows) * cell + gap);
+  // Long piles get small on a phone; the text under them does not have to.
+  const fontSize = 14 * (narrow ? Math.min(1.9, Math.max(1, drawn.reduce((s, w) => s + w, 0) / 330)) : 1);
+  const widths = drawn.map((w) => Math.max(w, fontSize * 6));
   const piles = terms.map(([c, v], ti) => {
     const n = Math.abs(c);
     const left = 10 + widths.slice(0, ti).reduce((s, w) => s + w, 0);
@@ -94,7 +99,7 @@ export function CommonHeight({ props }: { props: Record<string, unknown> }) {
           }),
         )}
         {piles.map((p) => (
-          <text key={`l${p.ti}`} x={p.left} y={H - 8} fontSize={14} fill={fits[p.ti] ? "var(--fg)" : "var(--c-hl)"}>
+          <text key={`l${p.ti}`} x={p.left} y={H - 8} fontSize={fontSize} fill={fits[p.ti] ? "var(--fg)" : "var(--c-hl)"}>
             {fits[p.ti] ? `${p.cols} ${l({ nl: "per rij", en: "per row" })}` : l({ nl: "past niet", en: "does not fit" })}
           </text>
         ))}

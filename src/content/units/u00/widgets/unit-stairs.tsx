@@ -8,6 +8,7 @@ import Fraction from "fraction.js";
 import { useState } from "react";
 import { Btn, numText, UI, useLoc, useSteps } from "./kit";
 import { ALIAS, STAIRS, STEP, type UnitKind } from "./unit-model";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { kind: UnitKind; from: string; to: string; value: number };
 
@@ -28,7 +29,7 @@ export function UnitStairs({ props }: { props: Record<string, unknown> }) {
   const step = STEP[kind];
   const current = new Fraction(value).mul(new Fraction(step).pow(pos - start));
 
-  const SW = 84; // stair width
+  const SW = useNarrow() ? 58 : 84; // stair width
   const SH = 34; // stair height
   const W = units.length * SW + 40;
   const H = units.length * SH + 120;

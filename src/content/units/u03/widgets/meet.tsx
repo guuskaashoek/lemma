@@ -9,7 +9,7 @@
  */
 import { useState } from "react";
 import { Btn, Say, Tex, UI, useLoc, useRepeat } from "./kit";
-import { AnimLine, Dot, makeFrame, PlaneFrame, ptLabel } from "./frame";
+import { AnimLine, Dot, useFrame, PlaneFrame, ptLabel } from "./frame";
 import { linTex, meet, numLabel, numTex, planeWindow, toNum, type Range } from "./model";
 
 type LineProp = { a: number | string; b: number | string };
@@ -30,7 +30,7 @@ export function Meet({ props }: { props: Record<string, unknown> }) {
   const pts: Array<[number, number]> = [[startX, 0], ...lines.map((ln) => [0, ln.b] as [number, number])];
   if (target) pts.push(target);
   const win = planeWindow(pts, 10);
-  const f = makeFrame(p.x ?? win.x, p.y ?? win.y);
+  const f = useFrame(p.x ?? win.x, p.y ?? win.y);
 
   const ys = all.map((ln) => ln.a * x + ln.b);
   const hit = Math.abs(ys[0] - ys[1]) < 1e-9;

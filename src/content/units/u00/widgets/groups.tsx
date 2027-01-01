@@ -11,6 +11,7 @@
  */
 import type { Loc } from "@/i18n/locale";
 import { Btn, numText, Tex, UI, useLoc, useSteps } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 /** `given`: only one part is known (its index and amount); the total is then not shown. */
 type Props = { total: number; parts: number[]; names?: Loc[]; given?: { index: number; amount: number } };
@@ -20,6 +21,7 @@ const DOTS_MAX = 60;
 export function Groups({ props }: { props: Record<string, unknown> }) {
   const { total, parts, names, given } = props as Props;
   const { l, locale } = useLoc();
+  const narrow = useNarrow();
   const groups = parts.reduce((a, b) => a + b, 0);
   const per = total / groups;
   const { step, next, reset, play, playing, done } = useSteps(3, 1100);
@@ -32,8 +34,11 @@ export function Groups({ props }: { props: Record<string, unknown> }) {
   const GW = dots ? cols * CELL + 16 : 70;
   const GH = dots ? Math.ceil(per / cols) * CELL + 16 : 70;
   const GAP = 12;
-  const W = Math.max(groups * (GW + GAP), 300);
-  const H = GH + 70;
+  // On a phone the groups go on more than one row.
+  const perRow = narrow ? Math.min(groups, Math.max(1, Math.floor(420 / (GW + GAP)))) : groups;
+  const ROW_H = GH + 34;
+  const W = Math.max(perRow * (GW + GAP), 300);
+  const H = Math.ceil(groups / perRow) * ROW_H + 36;
 
   const groupOf = (g: number) => {
     let acc = 0;
@@ -43,7 +48,8 @@ export function Groups({ props }: { props: Record<string, unknown> }) {
     }
     return parts.length - 1;
   };
-  const groupX = (g: number) => (W - groups * (GW + GAP) + GAP) / 2 + g * (GW + GAP);
+  const groupX = (g: number) => (W - perRow * (GW + GAP) + GAP) / 2 + (g % perRow) * (GW + GAP);
+  const groupY = (g: number) => Math.floor(g / perRow) * ROW_H;
   // Style per part: part 0 filled, part 1 outlined, part 2 filled lighter.
   const fillFor = (part: number) => (part === 0 ? "var(--c-num)" : part === 2 ? "var(--c-var)" : "none");
 
@@ -57,7 +63,7 @@ export function Groups({ props }: { props: Record<string, unknown> }) {
     }
     const g = Math.floor(i / per);
     const j = i % per;
-    return { x: groupX(g) + 8 + (j % cols) * CELL + CELL / 2, y: 18 + Math.floor(j / cols) * CELL + CELL / 2 };
+    return { x: groupX(g) + 8 + (j % cols) * CELL + CELL / 2, y: groupY(g) + 18 + Math.floor(j / cols) * CELL + CELL / 2 };
   };
 
   const sums = parts.map((p) => p * per);
@@ -72,7 +78,7 @@ export function Groups({ props }: { props: Record<string, unknown> }) {
             <g key={g} style={{ opacity: step >= 1 ? 1 : 0, transition: "opacity 400ms" }}>
               <rect
                 x={groupX(g)}
-                y={10}
+                y={groupY(g) + 10}
                 width={GW}
                 height={GH}
                 rx={10}
@@ -83,12 +89,12 @@ export function Groups({ props }: { props: Record<string, unknown> }) {
                 strokeDasharray={coloured && part === 1 ? "6 4" : undefined}
               />
               {!dots && (
-                <text x={groupX(g) + GW / 2} y={10 + GH / 2 + 6} textAnchor="middle" fontSize={18} fill="var(--c-num)">
+                <text x={groupX(g) + GW / 2} y={groupY(g) + 10 + GH / 2 + 6} textAnchor="middle" fontSize={18} fill="var(--c-num)">
                   {step >= 2 ? numText(per, locale) : "?"}
                 </text>
               )}
               {step >= 2 && dots && (
-                <text x={groupX(g) + GW / 2} y={GH + 32} textAnchor="middle" fontSize={15} fill="var(--c-num)">
+                <text x={groupX(g) + GW / 2} y={groupY(g) + GH + 32} textAnchor="middle" fontSize={15} fill="var(--c-num)">
                   {numText(per, locale)}
                 </text>
               )}

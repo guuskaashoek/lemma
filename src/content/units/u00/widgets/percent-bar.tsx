@@ -7,6 +7,7 @@
  */
 import Fraction from "fraction.js";
 import { Btn, numText, Tex, UI, useLoc, useSteps } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { from: number; percent: number; up: boolean; reverse?: boolean };
 
@@ -22,8 +23,8 @@ export function PercentBar({ props }: { props: Record<string, unknown> }) {
   /** Amount as plain text for SVG labels. */
   const money = (v: number) => (locale === "nl" ? tex(v).replace(".", ",") : tex(v));
 
-  const W = 640;
-  const unit = (W - 140) / Math.max(100, newPct); // pixels per percent
+  const W = useNarrow() ? 420 : 640;
+  const unit = (W - 160) / Math.max(100, newPct); // pixels per percent
   const X0 = 20;
   const bar = (y: number, pct: number, label: string, fill: string, show: boolean) => (
     <g style={{ opacity: show ? 1 : 0, transition: "opacity 400ms" }}>

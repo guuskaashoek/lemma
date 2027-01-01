@@ -11,11 +11,9 @@
  */
 import { useId, useState } from "react";
 import { Btn, Tex, UI, numTex, numText, parTex, useGlide, useLoc } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 type Key = "a" | "b" | "c";
-
-const W = 600;
-const H = 400;
 
 /** A window that shows the vertex and the zeros, with the axis in the middle. */
 function windowFor(a: number, b: number, c: number) {
@@ -58,6 +56,9 @@ export function Parabola({ props }: { props: Record<string, unknown> }) {
   const show = new Set((props.show as string[]) ?? []);
   const controls = (props.controls as Key[]) ?? [];
   const { l, locale } = useLoc();
+  const narrow = useNarrow();
+  const W = narrow ? 420 : 600;
+  const H = narrow ? 340 : 400;
   const [view] = useState(() => windowFor(init.a, init.b, init.c));
   const [target, setTarget] = useState(init);
   const [glide, setGlide] = useGlide([init.a, init.b, init.c]);
@@ -139,12 +140,12 @@ export function Parabola({ props }: { props: Record<string, unknown> }) {
         {inY(0) && <line x1={0} y1={sy(0)} x2={W} y2={sy(0)} stroke="var(--fg)" strokeWidth={1.5} />}
         {inX(0) && <line x1={sx(0)} y1={0} x2={sx(0)} y2={H} stroke="var(--fg)" strokeWidth={1.5} />}
         {gx.filter((v) => v !== 0).map((v) => (
-          <text key={`lx${v}`} x={sx(v)} y={Math.min(H - 4, Math.max(14, sy(0) + 16))} textAnchor="middle" fontSize={12} fill="var(--muted)">
+          <text key={`lx${v}`} x={Math.max(10, Math.min(W - 10, sx(v)))} y={Math.min(H - 4, Math.max(14, sy(0) + 16))} textAnchor="middle" fontSize={12} fill="var(--muted)">
             {label(v)}
           </text>
         ))}
         {gy.filter((v) => v !== 0).map((v) => (
-          <text key={`ly${v}`} x={Math.min(W - 22, Math.max(4, sx(0) + 6))} y={sy(v) + 4} fontSize={12} fill="var(--muted)">
+          <text key={`ly${v}`} x={Math.min(W - 22, Math.max(4, sx(0) + 6))} y={Math.max(12, Math.min(H - 4, sy(v) + 4))} fontSize={12} fill="var(--muted)">
             {label(v)}
           </text>
         ))}

@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { Btn, Tex, useLoc } from "./kit";
 import { powerDots, powerValue } from "./power-model";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { base: number; n: number; min?: number; max?: number };
 
@@ -30,9 +31,12 @@ export function PowerSteps({ props }: { props: Record<string, unknown> }) {
   const { l } = useLoc();
   const [n, setN] = useState(start);
 
-  const W = 600;
+  const narrow = useNarrow();
+  const W = narrow ? 430 : 600;
   const H = 260;
-  const BOX = { x: 10, y: 10, w: 330, h: 240 };
+  const BOX = { x: 10, y: 10, w: narrow ? 200 : 330, h: 240 };
+  const SX = BOX.x + BOX.w + 20; // left side of the stairs
+  const SW = W - SX - 20;
   const [num, den] = powerValue(base, n);
 
   let picture;
@@ -95,8 +99,8 @@ export function PowerSteps({ props }: { props: Record<string, unknown> }) {
     const active = k === n;
     return (
       <g key={k}>
-        <rect x={360} y={y} width={220} height={rowH - 4} rx={6} fill={active ? "var(--c-hl)" : "none"} fillOpacity={0.18} stroke={active ? "var(--c-hl)" : "var(--border)"} />
-        <text x={372} y={y + rowH / 2 + 3} fontSize={15} fill="var(--fg)">
+        <rect x={SX} y={y} width={SW} height={rowH - 4} rx={6} fill={active ? "var(--c-hl)" : "none"} fillOpacity={0.18} stroke={active ? "var(--c-hl)" : "var(--border)"} />
+        <text x={SX + 12} y={y + rowH / 2 + 3} fontSize={15} fill="var(--fg)">
           {`${base}`}
           <tspan dy={-7} fontSize={11}>
             {k < 0 ? `−${-k}` : k}
@@ -104,7 +108,7 @@ export function PowerSteps({ props }: { props: Record<string, unknown> }) {
           <tspan dy={7}>{` = ${b === 1 ? a : `1/${b}`}`}</tspan>
         </text>
         {i > 0 && (
-          <text x={572} y={y + 2} fontSize={11} textAnchor="end" fill="var(--muted)">
+          <text x={SX + SW - 8} y={y + 2} fontSize={11} textAnchor="end" fill="var(--muted)">
             {`÷${base}`}
           </text>
         )}

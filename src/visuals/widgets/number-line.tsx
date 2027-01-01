@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useT } from "@/i18n/client";
 import { localizeDecimals } from "@/components/math";
+import { labelEvery, useNarrow } from "@/visuals/narrow";
 
 export function NumberLineWidget({
   min,
@@ -24,8 +25,9 @@ export function NumberLineWidget({
 }) {
   const { t, locale } = useT();
   const [shown, setShown] = useState(0);
-  const W = 720;
-  const PAD = 40;
+  const narrow = useNarrow();
+  const W = narrow ? 420 : 720;
+  const PAD = narrow ? 26 : 40;
   const sx = (v: number) => PAD + ((v - min) / (max - min)) * (W - 2 * PAD);
   const Y = 110;
 
@@ -35,6 +37,7 @@ export function NumberLineWidget({
 
   const ticks: number[] = [];
   for (let v = Math.ceil(min); v <= max; v++) ticks.push(v);
+  const every = labelEvery((W - 2 * PAD) / (max - min));
   const fine: number[] = [];
   if (denominator && denominator > 1) {
     for (let v = min; v <= max + 1e-9; v += 1 / denominator) fine.push(v);
@@ -52,9 +55,11 @@ export function NumberLineWidget({
         {ticks.map((v) => (
           <g key={v}>
             <line x1={sx(v)} y1={Y - 9} x2={sx(v)} y2={Y + 9} stroke="var(--fg)" strokeWidth={v === 0 ? 2.5 : 1.5} />
-            <text x={sx(v)} y={Y + 30} textAnchor="middle" fontSize={15} fill="var(--c-num)">
-              {v < 0 ? `−${-v}` : v}
-            </text>
+            {v % every === 0 && (
+              <text x={sx(v)} y={Y + 30} textAnchor="middle" fontSize={15} fill="var(--c-num)">
+                {v < 0 ? `−${-v}` : v}
+              </text>
+            )}
           </g>
         ))}
         {marks.map((m, i) => (

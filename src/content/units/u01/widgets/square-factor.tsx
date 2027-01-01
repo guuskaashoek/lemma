@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { Btn, Tex, useLoc } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { n: number };
 
@@ -22,7 +23,7 @@ export function SquareFactor({ props }: { props: Record<string, unknown> }) {
 
   const fits = k !== null && n % (k * k) === 0;
   const q = fits ? n / (k * k) : 0;
-  const W = 600;
+  const W = useNarrow() ? 420 : 600;
   const H = 210;
   // Draw q squares of k by k when it stays readable.
   const draw = fits && q <= 12 && k <= 12;

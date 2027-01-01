@@ -10,10 +10,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Btn, FADE, numText, Tex, TextWithTex, useLoc } from "./kit";
 import { applyNumber, backwardChain, forwardChain, inverseOp, opLabel, type MOp } from "./models";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { ops: MOp[]; input: string; output: string; start?: number; target?: number };
 
-const W = 720;
 const ROW1 = 60;
 const ROW2 = 170;
 
@@ -29,6 +29,8 @@ export function UndoMachine({ props }: { props: Record<string, unknown> }) {
   }, []);
 
   const nodes = n + 2;
+  const narrow = useNarrow();
+  const W = narrow ? Math.min(720, 120 + (nodes - 1) * 96) : 720;
   const nx = (i: number) => 60 + (i * (W - 120)) / (nodes - 1);
 
   const numbers = (from: number | undefined, list: MOp[]) => {
@@ -82,8 +84,8 @@ export function UndoMachine({ props }: { props: Record<string, unknown> }) {
     </g>
   );
   const arrow = (i: number, y: number, back: boolean, dim: boolean) => {
-    const x1 = nx(i) + 30;
-    const x2 = nx(i + 1) - 30;
+    const x1 = nx(i) + 37;
+    const x2 = nx(i + 1) - 37;
     return (
       <path
         key={`a${y}-${i}`}

@@ -50,7 +50,7 @@ export function RatioTable({ props }: { props: Record<string, unknown> }) {
 
   return (
     <div className="space-y-4">
-      <svg viewBox={`0 0 ${W} 210`} className="mx-auto w-full max-w-2xl select-none" role="img" aria-label={l({ nl: "Verhoudingstabel", en: "Ratio table" })}>
+      <svg viewBox={`0 -8 ${W} 228`} className="mx-auto w-full max-w-2xl select-none" role="img" aria-label={l({ nl: "Verhoudingstabel", en: "Ratio table" })}>
         {[0, 1].map((r) => (
           <g key={r}>
             <rect x={10} y={rowY[r] - 26} width={W - 20} height={44} rx={6} fill={r === 0 ? "var(--surface-2)" : "transparent"} stroke="var(--border-strong)" />

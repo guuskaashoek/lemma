@@ -111,6 +111,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Tapping + + + quickly is not a double tap to zoom in. */
+button {
+  touch-action: manipulation;
+}
+
 ::selection {
   background: var(--fg);
   color: var(--bg);

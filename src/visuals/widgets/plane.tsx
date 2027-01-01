@@ -10,6 +10,7 @@ import { useMemo, useRef, useState } from "react";
 import { useT } from "@/i18n/client";
 import { Formula, localizeDecimals } from "@/components/math";
 import { compileFn, samplePath, slopeAt } from "../models/plot";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = {
   x: [number, number];
@@ -21,9 +22,6 @@ type Props = {
   area?: { graph: number; from: number; to: number };
 };
 
-const W = 640;
-const H = 420;
-
 /** A "nice" grid step for a range: 1, 2, 5, 10, ... */
 function gridStep(span: number): number {
   const raw = span / 10;
@@ -33,6 +31,9 @@ function gridStep(span: number): number {
 
 export function PlaneWidget({ x, y, graphs = [], points = [], tracer, slope, area }: Props) {
   const { t, locale } = useT();
+  const narrow = useNarrow();
+  const W = narrow ? 420 : 640;
+  const H = narrow ? 340 : 420;
   const svgRef = useRef<SVGSVGElement>(null);
   const fns = useMemo(() => graphs.map((g) => compileFn(g.latex)), [graphs]);
   const [tx, setTx] = useState(tracer?.start ?? 0);
@@ -96,12 +97,12 @@ export function PlaneWidget({ x, y, graphs = [], points = [], tracer, slope, are
         {y[0] <= 0 && y[1] >= 0 && <line x1={0} y1={sy(0)} x2={W} y2={sy(0)} stroke="var(--fg)" strokeWidth={1.5} />}
         {x[0] <= 0 && x[1] >= 0 && <line x1={sx(0)} y1={0} x2={sx(0)} y2={H} stroke="var(--fg)" strokeWidth={1.5} />}
         {gridXs.filter((v) => v !== 0).map((v) => (
-          <text key={`lx${v}`} x={sx(v)} y={Math.min(H - 4, Math.max(14, sy(0) + 16))} textAnchor="middle" fontSize={12} fill="var(--muted)">
+          <text key={`lx${v}`} x={Math.max(10, Math.min(W - 10, sx(v)))} y={Math.min(H - 4, Math.max(14, sy(0) + 16))} textAnchor="middle" fontSize={12} fill="var(--muted)">
             {fmt(v)}
           </text>
         ))}
         {gridYs.filter((v) => v !== 0).map((v) => (
-          <text key={`ly${v}`} x={Math.min(W - 18, Math.max(4, sx(0) + 6))} y={sy(v) + 4} fontSize={12} fill="var(--muted)">
+          <text key={`ly${v}`} x={Math.min(W - 18, Math.max(4, sx(0) + 6))} y={Math.max(12, Math.min(H - 4, sy(v) + 4))} fontSize={12} fill="var(--muted)">
             {fmt(v)}
           </text>
         ))}
@@ -169,7 +170,7 @@ export function PlaneWidget({ x, y, graphs = [], points = [], tracer, slope, are
             <circle
               cx={sx(tx)}
               cy={sy(ty)}
-              r={38}
+              r={narrow ? 28 : 38}
               fill="transparent"
               className="cursor-grab"
               tabIndex={0}

@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { Btn, Tex, useLoc } from "./kit";
 import { shiftWindow } from "./shift-model";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { digits: number; shift: number };
 
@@ -17,7 +18,7 @@ export function DecimalShift({ props }: { props: Record<string, unknown> }) {
   const w = shiftWindow(digits, shift);
   const [k, setK] = useState(0); // the exponent pulled out: number = a · 10^k
 
-  const CELL = 40;
+  const CELL = useNarrow() ? 32 : 40;
   const W = Math.max(360, w.cells.length * CELL + 60);
   const x0 = (W - w.cells.length * CELL) / 2;
   // The point sits right after the cell with power k.

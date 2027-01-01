@@ -46,6 +46,9 @@ export type SessionProps = {
 type Summary = { correct: number; total: number; hints: number; xp: number; passed?: boolean };
 type Unsaved = { finish: Finish; score: Omit<Summary, "xp">; signedOut: boolean };
 
+/** Elements that do something with Enter themselves. */
+const HANDLES_ENTER = "button, a, input, textarea, select, summary, math-field, [role=button]";
+
 /** A longer pause on one step is a break, not practice. */
 const MAX_STEP_SECONDS = 10 * 60;
 /** The server refuses longer sessions. */
@@ -98,8 +101,8 @@ export function SessionPlayer(latest: SessionProps) {
       if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey) return;
       // Holding the key down would check, and then skip the feedback at once.
       if (e.repeat) return e.preventDefault();
-      const el = e.target as HTMLElement;
-      if (["BUTTON", "A", "INPUT", "TEXTAREA", "SELECT", "MATH-FIELD"].includes(el.tagName)) return;
+      // The key already did something: a block in a picture, a button, "full solution".
+      if (e.defaultPrevented || (e.target as Element).closest?.(HANDLES_ENTER)) return;
       e.preventDefault();
       primary.current();
     };
@@ -295,7 +298,7 @@ function ScreenView({
       ) : screen.kind === "visual" ? (
         <>
           <RichText text={l(screen.body)} className="text-xl" />
-          <div className="rounded-xl border border-border bg-surface p-5">
+          <div className="-mx-4 rounded-xl border border-border bg-surface p-3 sm:mx-0 sm:p-5">
             <Visual spec={screen.visual} />
           </div>
           {screen.task && (
@@ -319,7 +322,7 @@ function ScreenView({
           </div>
           {screen.visual ? (
             <div className="grid gap-5 lg:grid-cols-2">
-              <div className="rounded-xl border border-border bg-surface p-4">
+              <div className="-mx-4 rounded-xl border border-border bg-surface p-3 sm:mx-0 sm:p-4">
                 <Visual spec={screen.visual} />
               </div>
               <StepList steps={steps} shown={shown} />

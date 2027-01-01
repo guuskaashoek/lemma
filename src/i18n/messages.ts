@@ -196,6 +196,8 @@ export const messages = {
   tryAgain: { nl: "Probeer het nog eens", en: "Try again" },
   showSolution: { nl: "Laat de uitwerking zien", en: "Show the solution" },
   theAnswerWas: { nl: "Het antwoord is:", en: "The answer is:" },
+  emptyChoice: { nl: "Kies eerst een antwoord.", en: "Choose an answer first." },
+  emptyPart: { nl: "Vul eerst alle vakjes in.", en: "Fill in every box first." },
   emptyAnswer: { nl: "Vul eerst een antwoord in.", en: "Enter an answer first." },
   invalidAnswer: {
     nl: "Dit kan ik niet lezen. Controleer haakjes en tekens.",
@@ -432,6 +434,10 @@ export const messages = {
     en: "Click a block to take it away. Or use the buttons.",
   },
   balanceLevel: { nl: "De balans is weer recht. Goed!", en: "The balance is level again. Good!" },
+  balanceTipped: {
+    nl: "Scheef! Links en rechts is niet hetzelfde gedaan.",
+    en: "Tipped! The two sides did not get the same.",
+  },
   balanceTippedRight: {
     nl: "Scheef! Je haalde alleen links iets weg. Haal rechts hetzelfde weg.",
     en: "Tipped! You only took something away on the left. Take the same away on the right.",

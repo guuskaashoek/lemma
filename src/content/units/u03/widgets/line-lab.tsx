@@ -9,7 +9,7 @@
  */
 import { useState } from "react";
 import { Btn, Say, Tex, UI, useLoc, useSteps } from "./kit";
-import { AnimLine, Dot, makeFrame, PlaneFrame, ptLabel } from "./frame";
+import { AnimLine, Dot, useFrame, PlaneFrame, ptLabel } from "./frame";
 import { linTex, numLabel, planeWindow, stairs, toNum, type Range } from "./model";
 
 type Props = {
@@ -41,7 +41,7 @@ export function LineLab({ props }: { props: Record<string, unknown> }) {
   if (tPoint) needed.push(tPoint, [0, tPoint[1] - toNum(p.a) * tPoint[0]]);
   if (tLine) needed.push([0, tLine.b]);
   const win = planeWindow(needed, 10);
-  const f = makeFrame(p.x ?? win.x, p.y ?? win.y);
+  const f = useFrame(p.x ?? win.x, p.y ?? win.y);
 
   const hit = tPoint
     ? Math.abs(a * tPoint[0] + b - tPoint[1]) < 1e-9

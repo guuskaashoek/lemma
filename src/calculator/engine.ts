@@ -56,8 +56,10 @@ export function tokenize(input: string): Token[] {
   let i = 0;
   while (i < s.length) {
     const rest = s.slice(i);
-    const num = rest.match(/^(\d+([.,]\d*)?|[.,]\d+)(e[+-]?\d+)?/);
+    const num = rest.match(/^(\d+([.,]\d*)?|[.,]\d+)(e\d+)?/); // 2e+3 is 2·e + 3
     if (num) {
+      // "1,5,2" is a typo, not 1,5 times 0,2.
+      if (tokens[tokens.length - 1]?.t === "num") throw new CalcError("syntax");
       tokens.push({ t: "num", v: Number(num[0].replace(",", ".")) });
       i += num[0].length;
       continue;

@@ -24,10 +24,8 @@ import {
   type Pan,
 } from "../models/balance";
 import { Formula, Inline } from "@/components/math";
+import { useNarrow } from "@/visuals/narrow";
 
-const W = 720;
-const PIVOT = { x: 360, y: 70 };
-const HALF = 250;
 const PAN_W = 210;
 
 /** Slot positions for blocks inside a pan (relative to the pan's top-left). */
@@ -51,6 +49,12 @@ function layoutPan(p: Pan) {
 
 export function BalanceWidget({ a, b, c = 0, d = 0 }: { a: number; b: number; c?: number; d?: number }) {
   const { t, l } = useT();
+  // On a phone the pans hang close together, so the blocks stay big enough to tap.
+  const narrow = useNarrow();
+  const W = narrow ? 440 : 720;
+  const HALF = narrow ? 112 : 250;
+  const PIVOT = { x: W / 2, y: 70 };
+  const foot = narrow ? 20 : 60;
   const start = useMemo(() => initBalance(a, b, c, d), [a, b, c, d]);
   const xValue = useMemo(() => solution(start)?.valueOf() ?? 0, [start]);
   const [state, setState] = useState<BalanceState>(start);
@@ -82,12 +86,16 @@ export function BalanceWidget({ a, b, c = 0, d = 0 }: { a: number; b: number; c?
     const next = applyOneSide(state, side, op);
     setState(next);
     setLastChanged(side);
+    const [l0, r0] = [state.left, state.right];
+    const wasLevel = tilt(state, xValue) === 0;
     setMessage(
       tilt(next, xValue) === 0
         ? t("balanceLevel")
-        : side === "left"
-          ? t("balanceTippedRight")
-          : t("balanceTippedLeft"),
+        : !wasLevel || (side === "left" ? l0 : r0).ones < 0
+          ? t("balanceTipped")
+          : side === "left"
+            ? t("balanceTippedRight")
+            : t("balanceTippedLeft"),
     );
   };
 
@@ -123,6 +131,8 @@ export function BalanceWidget({ a, b, c = 0, d = 0 }: { a: number; b: number; c?
   // Buttons for operations on both sides, only when they make sense.
   const ops: BalanceOp[] = [];
   if (state.left.ones > 0 || state.right.ones > 0) ops.push({ kind: "subtract-ones", amount: 1 });
+  // Minus blocks go away by adding.
+  if (state.left.ones < 0 || state.right.ones < 0) ops.push({ kind: "add-ones", amount: 1 });
   if (state.left.x > 0 && state.right.x > 0) ops.push({ kind: "subtract-x", amount: 1 });
   if (state.left.ones === 0 && state.right.x === 0 && state.left.x > 1 && Number.isInteger(state.right.ones / state.left.x)) {
     ops.push({ kind: "divide", by: state.left.x });
@@ -192,6 +202,7 @@ export function BalanceWidget({ a, b, c = 0, d = 0 }: { a: number; b: number; c?
           block(
             p.key,
             <g transform={`translate(${p.x},${p.y})`}>
+              <rect x={-2} y={-2} width={20} height={20} fill="transparent" />
               <rect width={16} height={16} rx={3} fill={layout.negative ? "none" : "var(--c-num)"} stroke="var(--c-num)" strokeWidth={1.5} />
               {layout.negative && (
                 <text x={8} y={12.5} textAnchor="middle" fontSize={13} fill="var(--c-num)">
@@ -211,7 +222,7 @@ export function BalanceWidget({ a, b, c = 0, d = 0 }: { a: number; b: number; c?
     <div className="space-y-4">
       <svg viewBox={`0 0 ${W} 330`} className="w-full select-none" role="img" aria-label={t("balanceAria")}>
         {/* stand */}
-        <path d={`M ${PIVOT.x} ${PIVOT.y} L ${PIVOT.x - 60} 320 L ${PIVOT.x + 60} 320 Z`} fill="var(--surface-2)" stroke="var(--border-strong)" />
+        <path d={`M ${PIVOT.x} ${PIVOT.y} L ${PIVOT.x - foot} 320 L ${PIVOT.x + foot} 320 Z`} fill="var(--surface-2)" stroke="var(--border-strong)" />
         {/* beam */}
         <g style={{ transform: `rotate(${angle}deg)`, transformOrigin: `${PIVOT.x}px ${PIVOT.y}px`, transition: "transform 600ms cubic-bezier(.3,.7,.2,1)" }}>
           <rect x={PIVOT.x - HALF - 6} y={PIVOT.y - 4} width={2 * HALF + 12} height={8} rx={4} fill="var(--fg)" />

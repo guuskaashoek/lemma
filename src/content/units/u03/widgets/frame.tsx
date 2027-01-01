@@ -11,6 +11,7 @@
 import { useId, type ReactNode } from "react";
 import { gridStep, numLabel, type Range } from "./model";
 import { useLoc } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 export type Frame = {
   x: Range;
@@ -24,21 +25,24 @@ export type Frame = {
   sy: (v: number) => number;
 };
 
-const SIZE = 480;
-
 /** Screen size and coordinate maps for a window. */
-export function makeFrame(x: Range, y: Range): Frame {
+export function makeFrame(x: Range, y: Range, size = 480): Frame {
   const spanX = x[1] - x[0];
   const spanY = y[1] - y[0];
-  const fit = (span: number) => Math.min(44, SIZE / span);
+  const fit = (span: number) => Math.min(44, size / span);
   let ux = fit(spanX);
   let uy = fit(spanY);
   // Same scale on both axes unless one axis is much longer.
   if (Math.max(spanX, spanY) <= 3 * Math.min(spanX, spanY)) ux = uy = Math.min(ux, uy);
-  else uy = Math.min(uy, SIZE / spanY);
+  else uy = Math.min(uy, size / spanY);
   const W = spanX * ux;
   const H = spanY * uy;
   return { x, y, W, H, ux, uy, sx: (v) => (v - x[0]) * ux, sy: (v) => H - (v - y[0]) * uy };
+}
+
+/** The frame for this window; narrower on a phone. */
+export function useFrame(x: Range, y: Range): Frame {
+  return makeFrame(x, y, useNarrow() ? 360 : 480);
 }
 
 /** Grid, axes with numbers, and a clipped drawing area for the children. */

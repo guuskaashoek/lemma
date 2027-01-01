@@ -36,6 +36,8 @@ describe("calculator", () => {
     ["asin(0.5)", 30],
     ["2sin(30)", 1],
     ["(2+3", 5],
+    ["2e+3", 2 * Math.E + 3],
+    ["2e3", 2000],
   ])("%s = %d (degrees)", (input, expected) => {
     expect(deg(input)).toBeCloseTo(expected, 10);
   });
@@ -59,6 +61,7 @@ describe("calculator", () => {
     ["", "empty"],
     ["2)", "syntax"],
     ["3.5!", "domain"],
+    ["1,5,2", "syntax"],
   ])("%s gives error %s", (input, code) => {
     try {
       deg(input);

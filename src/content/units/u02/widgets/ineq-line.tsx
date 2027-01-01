@@ -11,12 +11,11 @@
 import { useMemo, useState } from "react";
 import { Btn, numText, Tex, TextWithTex, useLoc } from "./kit";
 import { filledLatex, tilesValue, type TileTerm } from "./models";
+import { labelEvery, useNarrow } from "@/visuals/narrow";
 
 type Rel = "<" | ">" | "\\le" | "\\ge";
 type Props = { a: number; b: number; c?: number; d?: number; op: Rel; min: number; max: number; test?: number; reveal?: boolean };
 
-const W = 720;
-const PAD = 40;
 const Y = 120;
 
 function holds(l: number, op: Rel, r: number) {
@@ -31,6 +30,9 @@ const sideLatex = (terms: TileTerm[]) =>
 export function IneqLine({ props }: { props: Record<string, unknown> }) {
   const { a, b, c = 0, d = 0, op, min, max, test, reveal = false } = props as Props;
   const { l, locale } = useLoc();
+  const narrow = useNarrow();
+  const W = narrow ? 420 : 720;
+  const PAD = narrow ? 28 : 40;
   const lhs = useMemo(() => side(a, b), [a, b]);
   const rhs = useMemo(() => side(c, d), [c, d]);
   const k = (d - b) / (a - c);
@@ -57,7 +59,7 @@ export function IneqLine({ props }: { props: Record<string, unknown> }) {
   const fill = (terms: TileTerm[]) => (terms.some(([, kind]) => kind === "x") && !plainX(terms) ? `${filledLatex(terms, t)}=` : "");
   const opSym = op === "<" || op === ">" ? op : `${op} `;
   const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i);
-  const step = max - min > 16 ? 2 : 1;
+  const step = Math.max(max - min > 16 ? 2 : 1, labelEvery((W - 2 * PAD) / (max - min)));
   // The solution is read from the picture's side, so it is right after a flip too.
   const answerOp = right ? (closed ? "\\ge " : ">") : closed ? "\\le " : "<";
   const answer = `x${answerOp}${numText(k, "en").replace("−", "-")}`;

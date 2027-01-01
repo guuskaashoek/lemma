@@ -52,7 +52,7 @@ const KEYS = {
 };
 
 /** A finger and no mouse: a phone or tablet. */
-const isTouchScreen = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+export const isTouchScreen = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 
 let configured: Promise<void> | null = null;
 

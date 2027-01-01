@@ -24,6 +24,7 @@ import {
   zeroPairIds,
   type TileTerm,
 } from "./models";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { terms: TileTerm[]; mode?: "combine" | "value"; x?: number };
 type Phase = "written" | "sorted" | "cancelled" | "done";
@@ -53,6 +54,9 @@ export function Tiles({ props }: { props: Record<string, unknown> }) {
   const widths = (["written", "sorted", "cancelled"] as const).map((p) => tileLayout(tiles, p).width);
   const W = Math.max(...widths) + 40;
   const left = (W - layout.width) / 2;
+  // A long row of blocks gets small on a phone; its labels do not have to.
+  const narrow = useNarrow();
+  const labelSize = narrow ? 15 * Math.min(1.6, Math.max(1, W / 400)) : 15;
   const sum = combineTerms(terms);
   const result = monoText([sum.x, 1], true);
 
@@ -79,7 +83,7 @@ export function Tiles({ props }: { props: Record<string, unknown> }) {
             x={TILE.w / 2}
             y={-h / 2 + 5}
             textAnchor="middle"
-            fontSize={kind === "x" && mode === "value" ? 13 : 15}
+            fontSize={kind === "x" && mode === "value" ? 13 : Math.min(20, labelSize)}
             fontStyle={kind === "x" && mode !== "value" ? "italic" : undefined}
             fill={kind === "x" && mode === "value" ? "var(--c-num)" : colour}
           >
@@ -104,7 +108,7 @@ export function Tiles({ props }: { props: Record<string, unknown> }) {
       <svg viewBox={`0 0 ${W} 130`} className="mx-auto w-full max-w-2xl select-none" role="img" aria-label={l({ nl: "Blokken", en: "Blocks" })}>
         {layout.groups.map((g, i) =>
           phase === "written" ? (
-            <text key={`g${i}`} x={left + (g.from + g.to) / 2} y={18} textAnchor="middle" fontSize={15} fill="var(--fg)">
+            <text key={`g${i}`} x={left + (g.from + g.to) / 2} y={20} textAnchor="middle" fontSize={labelSize} fill="var(--fg)">
               {monoText([terms[g.term][0], terms[g.term][1] === "x" ? 1 : 0], g.term === 0)}
             </text>
           ) : null,
@@ -120,7 +124,7 @@ export function Tiles({ props }: { props: Record<string, unknown> }) {
           );
         })}
         {phase === "done" && (
-          <text x={W / 2} y={126} textAnchor="middle" fontSize={15} fill="var(--c-hl)">
+          <text x={W / 2} y={126} textAnchor="middle" fontSize={labelSize} fill="var(--c-hl)">
             {sum.x === 0 && sum.ones === 0 ? "0" : `${sum.x !== 0 ? result : ""}${sum.ones !== 0 ? monoText([sum.ones, 0], sum.x === 0) : ""}`}
           </text>
         )}

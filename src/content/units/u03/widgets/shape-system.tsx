@@ -123,7 +123,7 @@ export function ShapeSystem({ props }: { props: Record<string, unknown> }) {
   };
 
   const H = ROW_H * 3 + 20;
-  const W = 46 + width(Math.max(Math.abs(r1.x), Math.abs(r2.x))) + 16 + width(Math.max(Math.abs(r1.y), Math.abs(r2.y))) + 100;
+  const W = 46 + Math.max(width(r1.x), width(r2.x)) + 16 + Math.max(width(r1.y), width(r2.y)) + 100;
 
   return (
     <div className="space-y-3">

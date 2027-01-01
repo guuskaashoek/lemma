@@ -10,7 +10,7 @@
 import { useState } from "react";
 import Fraction from "fraction.js";
 import { Btn, Say, Tex, UI, useLoc, useSteps } from "./kit";
-import { AnimLine, Dot, makeFrame, PlaneFrame } from "./frame";
+import { AnimLine, Dot, useFrame, PlaneFrame } from "./frame";
 import { numLabel, numTex, planeWindow, toFrac, type Range } from "./model";
 
 type Props = {
@@ -45,7 +45,7 @@ export function SlopeWalk({ props }: { props: Record<string, unknown> }) {
   ];
   if (p.intercept) pts.push([0, icpt.valueOf()]);
   const win = planeWindow(pts, 8);
-  const f = makeFrame(p.x ?? win.x, p.y ?? win.y);
+  const f = useFrame(p.x ?? win.x, p.y ?? win.y);
 
   const dx = bx.sub(ax);
   const dy = by.sub(ay);

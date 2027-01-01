@@ -9,6 +9,7 @@
  */
 import { useState } from "react";
 import { Btn, StepButtons, useLoc, useSteps } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { b: number; k?: number };
 
@@ -24,9 +25,10 @@ export function SignPattern({ props }: { props: Record<string, unknown> }) {
   const [guess, setGuess] = useState<number | null>(null);
 
   const maxAbs = Math.max(...ks.map((x) => Math.abs(x * b)), 1);
-  const W = 600;
-  const X0 = 400; // zero of the bars
-  const unit = 180 / maxAbs;
+  const narrow = useNarrow();
+  const W = narrow ? 440 : 600;
+  const X0 = narrow ? 290 : 400; // zero of the bars
+  const unit = (narrow ? 90 : 180) / maxAbs;
   const ROW = 30;
   const H = ks.length * ROW + 20;
   // The first row with a negative k: here the learner predicts the answer.

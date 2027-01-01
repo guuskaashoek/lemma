@@ -8,14 +8,13 @@
 import { useState } from "react";
 import type { Loc } from "@/i18n/locale";
 import { Btn, numText, Tex, TextWithTex, useLoc } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props = { p: number; q: number };
 type Op = { label: string; f: (v: number) => number; neg: boolean; text: Loc };
 
 const MIN = -12;
 const MAX = 12;
-const W = 720;
-const PAD = 30;
 const Y = 100;
 
 const OPS: Op[] = [
@@ -39,6 +38,9 @@ const OPS: Op[] = [
 export function Flip({ props }: { props: Record<string, unknown> }) {
   const { p: p0, q: q0 } = props as Props;
   const { l, locale } = useLoc();
+  const narrow = useNarrow();
+  const W = narrow ? 420 : 720;
+  const PAD = narrow ? 22 : 30;
   const [p, setP] = useState(p0);
   const [q, setQ] = useState(q0);
   const [last, setLast] = useState<Op | null>(null);

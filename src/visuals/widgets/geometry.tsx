@@ -41,6 +41,7 @@ export function RightTriangleWidget({
   const A = { x: 40, y: 400 };
   const C = { x: A.x + adj * S, y: A.y };
   const B = { x: C.x, y: A.y - opp * S };
+  const flat = C.x > 320;
   const words =
     locale === "nl"
       ? { opp: "overstaand", adj: "aanliggend", hyp: "schuin" }
@@ -53,7 +54,7 @@ export function RightTriangleWidget({
 
   return (
     <div className="space-y-3">
-      <svg viewBox="0 0 440 430" className="mx-auto w-full max-w-md" role="img" aria-label={t("triangleAria")}>
+      <svg viewBox="-25 0 465 430" className="mx-auto w-full max-w-md" role="img" aria-label={t("triangleAria")}>
         <polygon points={`${A.x},${A.y} ${C.x},${C.y} ${B.x},${B.y}`} fill="var(--surface-2)" stroke="var(--fg)" strokeWidth={2.5} style={{ transition: "all 200ms" }} />
         <polyline points={`${C.x - 16},${C.y} ${C.x - 16},${C.y - 16} ${C.x},${C.y - 16}`} fill="none" stroke="var(--fg)" />
         <path d={`M ${A.x + 46} ${A.y} A 46 46 0 0 0 ${A.x + 46 * Math.cos(rad(angle))} ${A.y - 46 * Math.sin(rad(angle))}`} fill="none" stroke="var(--c-hl)" strokeWidth={2.5} />
@@ -61,7 +62,8 @@ export function RightTriangleWidget({
           {angle}°
         </text>
         {/* Side labels: opposite (number colour), adjacent and hypotenuse. */}
-        <text x={C.x + 8} y={(B.y + C.y) / 2} fontSize={14} fill="var(--fg)">
+        {/* With a small angle there is no room beside the side: then above its top. */}
+        <text x={C.x + (flat ? 6 : 8)} y={flat ? B.y - 12 : (B.y + C.y) / 2} textAnchor={flat ? "end" : "start"} fontSize={14} fill="var(--fg)">
           {words.opp} {fmtText(opp, 1)}
         </text>
         <text x={(A.x + C.x) / 2} y={A.y + 22} textAnchor="middle" fontSize={14} fill="var(--fg)">

@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { Btn, Say, UI, useLoc, useRepeat } from "./kit";
-import { Dot, makeFrame, PlaneFrame, ptLabel } from "./frame";
+import { Dot, useFrame, PlaneFrame, ptLabel } from "./frame";
 import { numLabel, planeWindow, toNum } from "./model";
 
 type Props = { points: Array<[number | string, number | string]> };
@@ -15,7 +15,7 @@ export function PointWalk({ props }: { props: Record<string, unknown> }) {
   const { l, locale } = useLoc();
   const pts = ((props as Props).points ?? []).map(([x, y]) => [toNum(x), toNum(y)] as [number, number]);
   const win = planeWindow(pts, 8);
-  const f = makeFrame(win.x, win.y);
+  const f = useFrame(win.x, win.y);
   const [target, setTarget] = useState<number | null>(null);
   const [phase, setPhase] = useState(0);
   const walk = useRepeat();

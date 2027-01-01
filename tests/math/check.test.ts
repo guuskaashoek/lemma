@@ -143,6 +143,15 @@ describe("solutions and mistakes", () => {
   });
 });
 
+describe("multiple choice", () => {
+  const spec = { kind: "choice" as const, options: [{ latex: "1" }, { latex: "2" }], correctIndex: 1 };
+  it("counts nothing until an option is chosen", () => {
+    expect(checkAnswer(spec, { kind: "choice", index: -1 })).toMatchObject({ reason: "empty" });
+    expect(checkAnswer(spec, { kind: "choice", index: 0 })).toMatchObject({ reason: "value" });
+    expect(checkAnswer(spec, { kind: "choice", index: 1 }).correct).toBe(true);
+  });
+});
+
 describe("relation and multi answers", () => {
   it("accepts equivalent inequalities and rejects the wrong boundary", () => {
     const spec = { kind: "relation" as const, latex: "x<3", points: [{ x: 3 }] };
@@ -176,5 +185,8 @@ describe("relation and multi answers", () => {
     expect(checkAnswer(spec, { kind: "multi", latex: ["2", "0,5"] }).correct).toBe(true);
     expect(checkAnswer(spec, { kind: "multi", latex: ["2", "3"] })).toMatchObject({ wrongParts: [1] });
     expect(checkAnswer(spec, { kind: "multi", latex: ["", ""] })).toMatchObject({ reason: "empty" });
+    // Enter after the first box: not an attempt yet, also not in a test.
+    expect(checkAnswer(spec, { kind: "multi", latex: ["2", ""] })).toMatchObject({ reason: "empty" });
+    expect(checkAnswer(spec, { kind: "multi", latex: ["2", "\\frac{1}{"] })).toMatchObject({ reason: "invalid" });
   });
 });

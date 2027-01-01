@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { Btn, MOTION, Tex, UI, numTex, useLoc } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 type Factor = [number, number]; // a·x + b
 
@@ -25,6 +26,7 @@ export function ZeroProduct({ props }: { props: Record<string, unknown> }) {
   const k = Number(props.k ?? 1);
   const step = Number(props.step ?? 1);
   const { l, locale } = useLoc();
+  const W = useNarrow() ? 420 : 600;
   // Start a little right of the left end, at a place where the product is not zero.
   const productAt = (v: number) => k * factors.reduce((acc, [a, b]) => acc * (a * v + b), 1);
   const start = [MIN + 2, MIN + 1, MIN + 3].find((v) => Math.abs(productAt(v)) > 1e-9) ?? MIN;
@@ -47,7 +49,7 @@ export function ZeroProduct({ props }: { props: Record<string, unknown> }) {
     ...factors.map((f, i) => ({ label: factorTex(f), value: values[i], kind: "factor" as const })),
     { label: l({ nl: "product", en: "product" }), value: product, kind: "product" as const },
   ];
-  const sx = (v: number) => 20 + ((v - MIN) / (MAX - MIN)) * 560;
+  const sx = (v: number) => 20 + ((v - MIN) / (MAX - MIN)) * (W - 40);
   const shown = `${k === 1 ? "" : k === -1 ? "-" : k}${factors.map(factorTex).join("")}`;
 
   return (
@@ -56,10 +58,10 @@ export function ZeroProduct({ props }: { props: Record<string, unknown> }) {
         <Tex latex={`${shown}=0`} />
       </div>
 
-      <svg viewBox="0 0 600 190" className="mx-auto w-full max-w-lg select-none" role="img" aria-label={l({ nl: "Staven voor de factoren en het product", en: "Bars for the factors and the product" })}>
-        <line x1={20} y1={90} x2={580} y2={90} stroke="var(--border-strong)" />
+      <svg viewBox={`0 0 ${W} 190`} className="mx-auto w-full max-w-lg select-none" role="img" aria-label={l({ nl: "Staven voor de factoren en het product", en: "Bars for the factors and the product" })}>
+        <line x1={20} y1={90} x2={W - 20} y2={90} stroke="var(--border-strong)" />
         {bars.map((bar, i) => {
-          const cx = 100 + i * 200;
+          const cx = W / 6 + (i * W) / 3;
           const h = barH(bar.value);
           const isZero = Math.abs(bar.value) < 1e-9;
           return (
@@ -95,8 +97,8 @@ export function ZeroProduct({ props }: { props: Record<string, unknown> }) {
       </div>
 
       {/* Number line with the slider position and the zeros found so far. */}
-      <svg viewBox="0 0 600 56" className="mx-auto w-full max-w-lg select-none" aria-hidden>
-        <line x1={20} y1={24} x2={580} y2={24} stroke="var(--fg)" />
+      <svg viewBox={`0 0 ${W} 56`} className="mx-auto w-full max-w-lg select-none" aria-hidden>
+        <line x1={20} y1={24} x2={W - 20} y2={24} stroke="var(--fg)" />
         {Array.from({ length: MAX - MIN + 1 }, (_, i) => MIN + i).map((v) => (
           <g key={v}>
             <line x1={sx(v)} y1={19} x2={sx(v)} y2={29} stroke="var(--fg)" />

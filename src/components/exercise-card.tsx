@@ -201,7 +201,7 @@ export function ExerciseCard({
           <HintBox title={t("hint1")} speak={l(exercise.hints.nudge)}>
             <RichText text={l(exercise.hints.nudge)} />
             {exercise.visual && (
-              <div className="mt-4 rounded-lg border border-border bg-surface p-4">
+              <div className="-mx-4 mt-4 rounded-lg border border-border bg-surface p-3 sm:mx-0 sm:p-4">
                 <p className="mb-2 text-sm text-muted">{t("lookAtPicture")}</p>
                 <Visual spec={exercise.visual} />
               </div>
@@ -465,7 +465,10 @@ function Feedback({
   }
 
   let message: string;
-  if (result.reason === "empty") message = t("emptyAnswer");
+  if (result.reason === "empty") {
+    const kind = exercise.answer.kind;
+    message = t(kind === "choice" ? "emptyChoice" : kind === "multi" ? "emptyPart" : "emptyAnswer");
+  }
   else if (result.reason === "invalid") message = t("invalidAnswer");
   else if (result.reason === "mistake" && result.mistake) message = l(result.mistake.explain);
   else if (result.reason === "form") {

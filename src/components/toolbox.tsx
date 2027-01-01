@@ -11,7 +11,7 @@
  * Lessons tell the toolbox whether the calculator is allowed via
  * `useCalculatorPolicy()`.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CALC_BUTTONS, type CalcButton } from "@/calculator/buttons";
 import { CalcError, evaluate, formatResult, type AngleMode } from "@/calculator/engine";
 import { useT } from "@/i18n/client";
@@ -29,6 +29,7 @@ import {
   IconRule,
 } from "./icons";
 import { Formula, Inline } from "./math";
+import { isTouchScreen } from "./math-input";
 import { SPEAK_EVENT } from "./speak-button";
 
 /** Fired by the "H" shortcut; the active exercise opens its next hint. */
@@ -85,7 +86,8 @@ export function ToolboxProvider({ children }: { children: ReactNode }) {
       };
       if (map[key]) {
         e.preventDefault();
-        map[key]();
+        // Holding H would open all three hints at once.
+        if (!e.repeat) map[key]();
       } else if (e.key === "Escape") {
         setPanel(null);
       }
@@ -180,9 +182,10 @@ function CalculatorPanel({ open, onClose }: { open: boolean; onClose: () => void
   const [explainMode, setExplainMode] = useState(false);
   const [explained, setExplained] = useState<CalcButton | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cursor = useRef<number | null>(null);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open && !isTouchScreen()) inputRef.current?.focus();
   }, [open]);
 
   const toggleExplain = (on: boolean) => {
@@ -202,15 +205,30 @@ function CalculatorPanel({ open, onClose }: { open: boolean; onClose: () => void
     }
   };
 
+  /** Types where the cursor is (`null` is backspace: a whole `sin(` goes at once). */
+  const typeAtCursor = (text: string | null) => {
+    const el = inputRef.current;
+    let from = el?.selectionStart ?? input.length;
+    const to = el?.selectionEnd ?? input.length;
+    if (text === null && from === to) from -= input.slice(0, from).match(/(a?(sin|cos|tan)|cbrt|log|ln|√)\($|ans$|.$/)?.[0].length ?? 0;
+    setInput(input.slice(0, from) + (text ?? "") + input.slice(to));
+    cursor.current = from + (text ?? "").length;
+  };
+  useLayoutEffect(() => {
+    if (cursor.current === null) return;
+    inputRef.current?.setSelectionRange(cursor.current, cursor.current);
+    cursor.current = null;
+  }, [input]);
+
   const press = (b: CalcButton) => {
     if (explainMode) setExplained(b);
     if (b.action === "equals") compute();
     else if (b.action === "clear") {
       setInput("");
       setResult(null);
-    } else if (b.action === "backspace") setInput((s) => s.slice(0, -1));
-    else setInput((s) => s + (b.insert ?? ""));
-    inputRef.current?.focus();
+    } else typeAtCursor(b.action === "backspace" ? null : (b.insert ?? ""));
+    // On a phone the focus would open a keyboard on top of these buttons.
+    if (!isTouchScreen()) inputRef.current?.focus();
   };
 
   return (

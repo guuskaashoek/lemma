@@ -249,7 +249,10 @@ function checkCore(spec: AnswerSpec, submission: Submission): CheckResult {
       if (submission.kind !== "multi") return { correct: false, reason: "invalid" };
       const results = spec.parts.map((p, i) => checkExpr(p.answer, submission.latex[i] ?? ""));
       if (results.every((r) => r.correct)) return { correct: true };
-      if (results.every((r) => !r.correct && r.reason === "empty")) return { correct: false, reason: "empty" };
+      // A box that is still empty, or cannot be read, is not a wrong answer yet.
+      for (const reason of ["empty", "invalid"] as const) {
+        if (results.some((r) => !r.correct && r.reason === reason)) return { correct: false, reason };
+      }
       const wrongParts = results.flatMap((r, i) => (r.correct ? [] : [i]));
       const form = results.find((r) => !r.correct && r.reason === "form");
       if (form && !form.correct && wrongParts.length === 1) return { ...form, wrongParts };
@@ -258,6 +261,7 @@ function checkCore(spec: AnswerSpec, submission: Submission): CheckResult {
 
     case "choice":
       if (submission.kind !== "choice") return { correct: false, reason: "invalid" };
+      if (submission.index < 0) return { correct: false, reason: "empty" };
       return submission.index === spec.correctIndex
         ? { correct: true }
         : { correct: false, reason: "value" };

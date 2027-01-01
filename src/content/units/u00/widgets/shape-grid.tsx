@@ -11,6 +11,7 @@
  */
 import { useState } from "react";
 import { Btn, numText, Tex, UI, useLoc, useSteps } from "./kit";
+import { useNarrow } from "@/visuals/narrow";
 
 type Props =
   | { shape: "rect"; w: number; h: number; unit: string }
@@ -187,7 +188,7 @@ function TriangleView({ b, h, top, unit }: { b: number; h: number; top: number; 
 function CircleView({ r, unit }: { r: number; unit: string }) {
   const { l, locale } = useLoc();
   const { step, next, reset, play, playing, done } = useSteps(3, 1500);
-  const R = 70;
+  const R = useNarrow() ? 50 : 70;
   const O = { x: 110, y: 100 };
   const d = 2 * r;
   const lineY = 230;

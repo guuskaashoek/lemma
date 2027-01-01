@@ -6,7 +6,7 @@
  * at every step.
  */
 import { Btn, Say, Tex, UI, useLoc, useSteps } from "./kit";
-import { Dot, makeFrame, PlaneFrame } from "./frame";
+import { Dot, useFrame, PlaneFrame } from "./frame";
 import { linTex, numLabel, numTex, planeWindow, toNum } from "./model";
 
 type Props = { a: number | string; b: number | string; xs: number[] };
@@ -21,7 +21,7 @@ export function TablePlot({ props }: { props: Record<string, unknown> }) {
   const n = xs.length;
   const st = useSteps(n + 2, 900);
   const win = planeWindow(xs.map((x, i) => [x, ys[i]] as [number, number]), 8);
-  const f = makeFrame(win.x, win.y);
+  const f = useFrame(win.x, win.y);
 
   const x0 = f.x[0];
   const x1 = f.x[1];
