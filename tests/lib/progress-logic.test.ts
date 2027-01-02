@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { UNITS } from "@/content/curriculum";
 import type { Unit } from "@/content/types";
 import {
+  lastDays,
   buildRoadmap,
   computeStreak,
   dayKey,
@@ -107,5 +108,13 @@ describe("xp and ratings", () => {
     expect(outcomeFor(false, 0)).toBe("again");
     expect(worstOutcome(["good", "hard"])).toBe("hard");
     expect(worstOutcome(["good", "again", "hard"])).toBe("again");
+  });
+});
+
+describe("last days", () => {
+  it("has every day once, also around the change of the clock", () => {
+    expect(lastDays("2026-10-26", 3)).toEqual(["2026-10-24", "2026-10-25", "2026-10-26"]);
+    expect(lastDays("2027-01-02", 14)).toHaveLength(14);
+    expect(lastDays("2027-01-02", 14)[0]).toBe("2026-12-20");
   });
 });

@@ -12,6 +12,7 @@ import {
   buildRoadmap,
   computeStreak,
   dayKey,
+  lastDays,
   type SkillOutcome,
   type UnitProgressRow,
 } from "./progress-logic";
@@ -49,7 +50,6 @@ export function getDailySummary(userId: string, dailyGoalXp: number) {
     .from(schema.activityDays)
     .where(and(eq(schema.activityDays.userId, userId), sql`${schema.activityDays.xp} > 0`))
     .orderBy(desc(schema.activityDays.day))
-    .limit(400)
     .all();
   const xpToday = days.find((d) => d.day === today)?.xp ?? 0;
   return { streak: computeStreak(days.map((d) => d.day), today), xpToday, dailyGoalXp };
@@ -115,18 +115,15 @@ export function getStats(userId: string) {
     .from(schema.lessonProgress)
     .where(and(eq(schema.lessonProgress.userId, userId), sql`${schema.lessonProgress.completedAt} IS NOT NULL`))
     .get()!.n;
-  const since = dayKey(new Date(Date.now() - 13 * 86_400_000));
+  const shown = lastDays(dayKey(new Date()), 14);
   const last14 = db
     .select({ day: schema.activityDays.day, xp: schema.activityDays.xp })
     .from(schema.activityDays)
-    .where(and(eq(schema.activityDays.userId, userId), gte(schema.activityDays.day, since)))
+    .where(and(eq(schema.activityDays.userId, userId), gte(schema.activityDays.day, shown[0])))
     .all();
   // The last 14 calendar days, oldest first, including days without XP.
   const byDay = new Map(last14.map((d) => [d.day, d.xp]));
-  const days = Array.from({ length: 14 }, (_, i) => {
-    const day = dayKey(new Date(Date.now() - (13 - i) * 86_400_000));
-    return { day, xp: byDay.get(day) ?? 0 };
-  });
+  const days = shown.map((day) => ({ day, xp: byDay.get(day) ?? 0 }));
   return { ...totals, ...activity, lessonsDone, days, skills };
 }
 

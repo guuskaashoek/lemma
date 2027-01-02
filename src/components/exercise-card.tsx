@@ -340,7 +340,7 @@ export function ExerciseCard({
       </div>
 
       {/* Feedback */}
-      {result && <Feedback result={result} exercise={exercise} status={status} contextLessonId={contextLessonId} />}
+      {result && <Feedback result={result} exercise={exercise} status={status} contextLessonId={contextLessonId} closedUnitId={mode === "testout" ? contextId : undefined} />}
 
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-3">
@@ -447,11 +447,13 @@ function Feedback({
   exercise,
   status,
   contextLessonId,
+  closedUnitId,
 }: {
   result: CheckResult;
   exercise: Exercise;
   status: Status;
   contextLessonId?: string;
+  closedUnitId?: string;
 }) {
   const { t, l } = useT();
 
@@ -471,6 +473,9 @@ function Feedback({
   }
   else if (result.reason === "invalid") message = t("invalidAnswer");
   else if (result.reason === "mistake" && result.mistake) message = l(result.mistake.explain);
+  else if (result.note === "not-worked-out") message = t("notWorkedOut");
+  else if (result.note === "like-terms") message = t("likeTerms");
+  else if (result.note === "not-isolated") message = t("notIsolated");
   else if (result.reason === "form") {
     const key: Record<string, MessageKey> = {
       fraction: "formFraction",
@@ -493,7 +498,9 @@ function Feedback({
   // Link back to older material when the mistake belongs to an earlier lesson.
   const skillId = (result.reason === "mistake" && result.mistake?.relatedSkill) || exercise.skillId;
   const skill = getSkill(skillId);
-  const oldLesson = skill && skill.lessonId !== contextLessonId ? getLessonEntry(skill.lessonId) : undefined;
+  const older = skill && skill.lessonId !== contextLessonId ? getLessonEntry(skill.lessonId) : undefined;
+  // Who tests out of a unit cannot open its lessons yet: that link led back to the roadmap.
+  const oldLesson = older && older.unit.id !== closedUnitId ? older : undefined;
   const oldRule = skill?.ruleIds[0] ? getRule(skill.ruleIds[0]) : undefined;
 
   return (

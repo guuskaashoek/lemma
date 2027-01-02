@@ -23,6 +23,13 @@ export function previousDay(key: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** The last `n` calendar days, oldest first. Counted in days: one day a year has 25 hours. */
+export function lastDays(today: string, n: number): string[] {
+  const days = [today];
+  while (days.length < n) days.unshift(previousDay(days[0]));
+  return days;
+}
+
 /**
  * Current streak in days. A streak is still alive today if the last active
  * day was today or yesterday (you have until midnight to keep it).

@@ -27,6 +27,7 @@ import { StepList, stepsToText } from "./steps";
 import { useCalculatorPolicy } from "./toolbox";
 import { Visual, describeVisual } from "@/visuals/visual";
 import { Button, ProgressBar } from "./ui";
+import { useScrollTop } from "./use-scroll-top";
 
 export type SessionItem = { generatorId: string; difficulty: Difficulty };
 
@@ -72,6 +73,7 @@ export function SessionPlayer(latest: SessionProps) {
   const [saving, setSaving] = useState(false);
   const [unsaved, setUnsaved] = useState<Unsaved | null>(null);
   const [showInfo, setShowInfo] = useState(false);
+  useScrollTop(unsaved ? "unsaved" : summary ? "summary" : index);
   const stepStarted = useRef(0);
   const practised = useRef(0);
   useEffect(() => {
@@ -321,7 +323,7 @@ function ScreenView({
             <RichText text={l(screen.problem)} />
           </div>
           {screen.visual ? (
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
               <div className="-mx-4 rounded-xl border border-border bg-surface p-3 sm:mx-0 sm:p-4">
                 <Visual spec={screen.visual} />
               </div>
@@ -362,7 +364,7 @@ export function MnemonicCard({ id }: { id: keyof typeof MNEMONICS }) {
       <p className="mb-3 text-xl font-semibold">{l(m.phrase)}</p>
       <ul className="space-y-1.5">
         {m.parts.map((p) => (
-          <li key={p.key} className="grid grid-cols-[4rem_1fr] gap-3">
+          <li key={p.key} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-3">
             <strong className="font-mono">{p.key}</strong>
             <span>
               {l(p.meaning)}

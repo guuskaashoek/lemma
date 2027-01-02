@@ -15,6 +15,7 @@ import { richTextToSpeech } from "@/math/speech";
 import { hasVoice, speak } from "@/lib/tts";
 import type { SettingsInput } from "@/lib/validation";
 import { Alert, Button, Eyebrow } from "./ui";
+import { useScrollTop } from "./use-scroll-top";
 
 type Option<V extends string> = { value: V; label: MessageKey };
 
@@ -73,6 +74,7 @@ function show(s: SettingsInput) {
 export function SettingsForm({ initial, mode }: { initial: SettingsInput; mode: "onboarding" | "settings" }) {
   const [s, setS] = useState(initial);
   const [step, setStep] = useState(0);
+  useScrollTop(step);
   const [pending, start] = useTransition();
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);

@@ -15,8 +15,10 @@ export default async function StatsPage() {
   const daily = getDailySummary(user.id, settings?.dailyGoalXp ?? 20);
 
   const pct = (n: number, d: number) => (d === 0 ? "–" : `${Math.round((n / d) * 100)}%`);
-  const hours = Math.floor(s.seconds / 3600);
-  const minutes = Math.round((s.seconds % 3600) / 60);
+  // Rounded first: 59 min 40 s is 1 h 0 min, not 0 h 60 min.
+  const practised = Math.round(s.seconds / 60);
+  const hours = Math.floor(practised / 60);
+  const minutes = practised % 60;
 
   // Skills with at least 3 answers, ranked by accuracy.
   const ranked = s.skills

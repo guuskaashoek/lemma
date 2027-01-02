@@ -158,6 +158,7 @@ export function evaluate(input: string, opts: { angle: AngleMode; ans?: number }
     if (t && t.t === "op" && t.v === "^") {
       pos++;
       const exp = unary();
+      if (base === 0 && exp < 0) throw new CalcError("divide-by-zero");
       const v = Math.pow(base, exp);
       if (Number.isNaN(v)) throw new CalcError("domain");
       return v;

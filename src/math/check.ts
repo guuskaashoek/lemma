@@ -21,8 +21,11 @@ import {
   countVariableFactors,
   decimalPlaces,
   hasCommonFactorLeft,
+  hasLikeTerms,
   hasUnexpandedProduct,
   integerLiteral,
+  isolated,
+  isPlainNumber,
   isSimplestFraction,
   numberLiteral,
   unwrap,
@@ -123,16 +126,33 @@ export type CheckResult =
       /** For `multi`: which parts are wrong (by index). */
       wrongParts?: number[];
       /** Equivalent value but more decimals than asked, etc. */
-      note?: "equivalent-but-form" | "too-many-decimals" | "missing-solution" | "extra-solution";
+      note?: "not-worked-out" | "like-terms" | "not-isolated" | "equivalent-but-form" | "too-many-decimals" | "missing-solution" | "extra-solution";
     };
 
 const NOT_EMPTY = /\S/;
 
-/** Strips a leading `x =` from an answer like `x = 3`. */
+/** Written as a calculation. The CAS reads `6\cdot10^2` as the number 600, so the text decides. */
+const CALCULATION = /\\cdot|\\div|\^|\\sqrt/;
+
+const plainNumber = (latex: string): boolean =>
+  !CALCULATION.test(normalizeLatex(latex)) && isPlainNumber(parseRaw(latex).json as MathJson);
+
+/** Takes off the unit that already stands next to the box: `25 cm` → `25`. */
+function stripUnit(latex: string, unit: string): string {
+  const u = unit
+    .replace(/[.*+?^${}()|[\]\\%]/g, "\\$&")
+    .replace("\\%", "\\\\?%")
+    .replace(/[²³]/g, (c) => `\\^\\{?${c === "²" ? 2 : 3}\\}?`);
+  return latex.replace(new RegExp(`(\\d\\}?)\\s*(?:\\\\[,; ])*(?:\\\\(?:mathrm|text|operatorname)\\{)?${u}\\}?\\s*$`), "$1");
+}
+
+/** Strips `x =` from an answer like `x = 3` (or `3 = x`). */
 function stripAssignment(latex: string, variable?: string): string {
   const norm = normalizeLatex(latex);
   const m = norm.match(/^\s*([a-zA-Z])\s*=\s*(.+)$/);
   if (m && (!variable || m[1] === variable)) return m[2];
+  const back = norm.match(/^([^=]+)=\s*([a-zA-Z])\s*$/);
+  if (back && (!variable || back[2] === variable)) return back[1];
   return norm;
 }
 
@@ -178,7 +198,7 @@ export function checkExpr(
       case "any":
         return true;
       case "integer":
-        return integerLiteral(json) !== null;
+        return integerLiteral(json) !== null && !CALCULATION.test(latex);
       case "fraction":
         return isSimplestFraction(json);
       case "factored":
@@ -206,6 +226,9 @@ export function checkAnswer(
   submission: Submission,
   mistakes: Mistake[] = [],
 ): CheckResult {
+  if (spec.kind === "expr" && spec.unit && submission.kind === "expr") {
+    submission = { kind: "expr", latex: stripUnit(submission.latex, spec.unit) };
+  }
   const result = checkCore(spec, submission);
   if (result.correct || result.reason === "form" || result.reason === "empty") return result;
 
@@ -233,6 +256,20 @@ export function checkAnswer(
   return result;
 }
 
+/**
+ * The same value is not enough when the question itself has that value: typing
+ * `2x+4x` or `7.4+1.8` back is not an answer.
+ */
+function finished(spec: ExprAnswer, input: string, result: CheckResult): CheckResult {
+  if (!result.correct) return result;
+  const typed = stripAssignment(input);
+  if (spec.form === "expanded" && hasLikeTerms(parseRaw(typed).json as MathJson)) {
+    return { correct: false, reason: "form", form: "expanded", note: "like-terms" };
+  }
+  if (plainNumber(spec.latex) && !plainNumber(typed)) return { correct: false, reason: "form", note: "not-worked-out" };
+  return result;
+}
+
 function checkCore(spec: AnswerSpec, submission: Submission): CheckResult {
   switch (spec.kind) {
     case "relation": {
@@ -240,9 +277,16 @@ function checkCore(spec: AnswerSpec, submission: Submission): CheckResult {
       if (!NOT_EMPTY.test(submission.latex)) return { correct: false, reason: "empty" };
       const given = parse(submission.latex);
       if (isInvalid(given) || !isRelation(submission.latex)) return { correct: false, reason: "invalid" };
-      return validateSteps([spec.latex, submission.latex], { points: spec.points }).ok
-        ? { correct: true }
-        : { correct: false, reason: "value" };
+      if (!validateSteps([spec.latex, submission.latex], { points: spec.points }).ok) return { correct: false, reason: "value" };
+      // `2x<6` is true for the same numbers as `x<3`, but it is the question, not the answer.
+      // An equation of a line may be written in any way.
+      const want = /=/.test(normalizeLatex(spec.latex)) ? null : isolated(parseRaw(spec.latex).json as MathJson);
+      if (want) {
+        const got = isolated(parseRaw(submission.latex).json as MathJson);
+        if (got?.variable !== want.variable) return { correct: false, reason: "form", note: "not-isolated" };
+        if (isPlainNumber(want.other) && !isPlainNumber(got.other)) return { correct: false, reason: "form", note: "not-worked-out" };
+      }
+      return { correct: true };
     }
 
     case "multi": {
@@ -268,15 +312,18 @@ function checkCore(spec: AnswerSpec, submission: Submission): CheckResult {
 
     case "expr":
       if (submission.kind !== "expr") return { correct: false, reason: "invalid" };
-      return checkExpr(spec, submission.latex);
+      return finished(spec, submission.latex, checkExpr(spec, submission.latex));
 
     case "solutions": {
       if (submission.kind !== "solutions") return { correct: false, reason: "invalid" };
       if (submission.noSolution) {
         return spec.values.length === 0 ? { correct: true } : { correct: false, reason: "value", note: "missing-solution" };
       }
-      const given = submission.latex.filter((l) => NOT_EMPTY.test(l));
+      // Both solutions in one box, `3; -5`, are two solutions.
+      const given = submission.latex.flatMap((l) => l.split(/;|\\lor\b|\\vee\b/)).filter((l) => NOT_EMPTY.test(l));
       if (given.length === 0) return { correct: false, reason: "empty" };
+      // Something that cannot be read is not a wrong answer yet.
+      if (given.some((g) => isInvalid(parse(stripAssignment(g, spec.variable))))) return { correct: false, reason: "invalid" };
       if (spec.values.length === 0) return { correct: false, reason: "value" };
 
       // Match each given solution to a different expected one.
@@ -290,9 +337,6 @@ function checkCore(spec: AnswerSpec, submission: Submission): CheckResult {
         });
         if (idx === -1) {
           if (formProblem) return formProblem;
-          // Valid expression but not a solution, or a syntax error.
-          const parsed = parse(stripAssignment(g, spec.variable));
-          if (isInvalid(parsed)) return { correct: false, reason: "invalid" };
           return { correct: false, reason: "value", note: "extra-solution" };
         }
         remaining.splice(idx, 1);

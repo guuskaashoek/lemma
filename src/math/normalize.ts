@@ -69,6 +69,8 @@ export function normalizeLatex(raw: string): string {
   // comma between digits. Both become a decimal point.
   s = s.replace(/(\d)\s*\{,\}\s*(\d)/g, "$1.$2");
   s = s.replace(/(\d),(\d)/g, "$1.$2");
+  // `,5` is 0.5. Not after a backslash: `\,` is a space.
+  s = s.replace(/(^|[^\d\\])(?:\{,\}|,)(?=\d)/g, (_, before: string) => `${before}0.`);
 
   // Multiplication signs.
   s = s.replace(/\\times/g, "\\cdot ").replace(/·|×/g, "\\cdot ").replace(/\\ast/g, "\\cdot ");

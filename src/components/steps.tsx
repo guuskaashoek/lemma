@@ -12,7 +12,7 @@ export function StepList({ steps, shown }: { steps: Step[]; shown: number }) {
   return (
     <ol className="space-y-3">
       {steps.slice(0, shown).map((s, i) => (
-        <li key={i} className="animate-in grid grid-cols-[2rem_1fr] items-baseline gap-3 rounded-lg border border-border bg-surface px-4 py-3">
+        <li key={i} className="animate-in grid grid-cols-[2rem_minmax(0,1fr)] items-baseline gap-3 rounded-lg border border-border bg-surface px-4 py-3">
           <span className="text-sm text-muted" aria-label={t("stepOf", { n: i + 1, total: steps.length })}>
             {i + 1}
           </span>

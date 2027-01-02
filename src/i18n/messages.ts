@@ -214,6 +214,15 @@ export const messages = {
     nl: "Je antwoord is gelijk, maar nog niet (helemaal) ontbonden. Kan er nog iets buiten haakjes?",
     en: "Your answer is equal, but not (fully) factored yet. Can you take out anything else?",
   },
+  notWorkedOut: { nl: "De waarde klopt! Reken het nog helemaal uit.", en: "The value is right! Now work it out completely." },
+  likeTerms: {
+    nl: "Je antwoord is gelijk, maar het kan nog korter. Voeg samen wat bij elkaar hoort.",
+    en: "Your answer is equal, but it can be shorter. Put together what belongs together.",
+  },
+  notIsolated: {
+    nl: "Dit klopt, maar je bent nog niet klaar. Zorg dat de letter alleen aan één kant staat.",
+    en: "This is right, but you are not done yet. Get the letter alone on one side.",
+  },
   formExpanded: {
     nl: "Je antwoord is gelijk, maar er staan nog haakjes. Werk ze weg.",
     en: "Your answer is equal, but there are still brackets. Expand them.",

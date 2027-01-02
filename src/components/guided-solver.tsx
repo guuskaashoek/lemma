@@ -36,7 +36,7 @@ export function GuidedSolver({ solution, onFinished }: { solution: WorkedSolutio
   const [current, setCurrent] = useState(1);
   const [value, setValue] = useState("");
   const [misses, setMisses] = useState(0);
-  const [feedback, setFeedback] = useState<"wrong" | "shown" | null>(null);
+  const [feedback, setFeedback] = useState<"wrong" | "shown" | "empty" | "invalid" | null>(null);
 
   const finished = current >= steps.length;
   const step = steps[current];
@@ -52,7 +52,10 @@ export function GuidedSolver({ solution, onFinished }: { solution: WorkedSolutio
 
   const check = () => {
     if (!ask) return advance();
-    if (checkExpr({ latex: ask }, value).correct) return advance();
+    const r = checkExpr({ latex: ask }, value);
+    if (r.correct) return advance();
+    // Empty or unreadable is not a miss, like in the exercise itself.
+    if (r.reason === "empty" || r.reason === "invalid") return setFeedback(r.reason);
     if (misses + 1 >= 2) setFeedback("shown");
     else setFeedback("wrong");
     setMisses((m) => m + 1);
@@ -62,7 +65,7 @@ export function GuidedSolver({ solution, onFinished }: { solution: WorkedSolutio
     <div className="space-y-3">
       <ol className="space-y-2">
         {steps.slice(0, Math.min(current, steps.length)).map((s, i) => (
-          <li key={i} className="animate-in grid grid-cols-[2rem_1fr] items-baseline gap-3 rounded-lg border border-border bg-surface px-4 py-2">
+          <li key={i} className="animate-in grid grid-cols-[2rem_minmax(0,1fr)] items-baseline gap-3 rounded-lg border border-border bg-surface px-4 py-2">
             <span className="text-sm text-muted">{i + 1}</span>
             <div>
               <Formula latex={s.latex} display />
@@ -90,6 +93,11 @@ export function GuidedSolver({ solution, onFinished }: { solution: WorkedSolutio
                 </>
               )}
               {feedback === "wrong" && <p className="mt-2 text-bad">{t("guidedWrong")}</p>}
+              {(feedback === "empty" || feedback === "invalid") && (
+                <p role="alert" className="mt-2">
+                  {t(feedback === "empty" ? "emptyAnswer" : "invalidAnswer")}
+                </p>
+              )}
               {feedback === "shown" && <p className="mt-2 text-muted">{t("guidedShown")}</p>}
               <div className="mt-3 flex gap-2">
                 {feedback === "shown" ? (

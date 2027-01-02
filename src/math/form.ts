@@ -57,7 +57,7 @@ export function decimalPlaces(latexNormalized: string): number {
 
 /**
  * Is this an integer or a fraction in lowest terms with a positive denominator
- * larger than 1? `3`, `\frac{1}{2}`, `-\frac{3}{4}` pass; `\frac{2}{4}`,
+ * larger than 1? `3`, `\frac{1}{2}`, `-\frac{3}{4}`, `1\frac{1}{2}` pass; `\frac{2}{4}`,
  * `0.5` and `\frac{4}{2}` do not.
  */
 export function isSimplestFraction(n: Node): boolean {
@@ -70,6 +70,12 @@ export function isSimplestFraction(n: Node): boolean {
     if (num === null || den === null) return false;
     if (den <= 1) return false; // also rejects negative denominators
     return gcd(num, den) === 1;
+  }
+  // A mixed number, `1\frac{1}{2}`: how Dutch schools often want it.
+  if (isArr(n) && n[0] === "InvisibleOperator" && n.length === 3) {
+    const part = unwrap(n[2]);
+    const [num, den] = args(part).map(integerLiteral);
+    return integerLiteral(n[1]) !== null && ["Divide", "Rational"].includes(String(head(part))) && num! > 0 && num! < den! && isSimplestFraction(part);
   }
   return false;
 }
@@ -173,4 +179,50 @@ export function hasCommonFactorLeft(n: Node): boolean {
     if (g > 1) return true;
   }
   return false;
+}
+
+/**
+ * A number with nothing left to work out: `3`, `-0.75`, `\frac{2}{4}`, `1\frac{1}{2}`.
+ * Not `2+4`, `3\cdot5` or `\sqrt{9}`.
+ */
+export function isPlainNumber(n: Node): boolean {
+  n = unwrap(n);
+  if (numberLiteral(n) !== null) return true;
+  const a = args(n);
+  if (head(n) === "Negate") return isPlainNumber(a[0]);
+  if (head(n) === "Divide" || head(n) === "Rational") return a.length === 2 && a.every((x) => numberLiteral(x) !== null);
+  // A mixed number: a whole number with a fraction right behind it.
+  if (head(n) === "InvisibleOperator") {
+    return a.length === 2 && integerLiteral(a[0]) !== null && ["Divide", "Rational"].includes(String(head(a[1]))) && isPlainNumber(a[1]);
+  }
+  return false;
+}
+
+/**
+ * True when a sum or a term can still be made shorter: `2x+4x`, `3+4`,
+ * `2x\cdot3`, `x\cdot x`.
+ */
+export function hasLikeTerms(n: Node): boolean {
+  const seen = new Set<string>();
+  for (const term of termsOf(n)) {
+    const factors = factorsOf(term).map(unwrap);
+    const letters = factors.filter((f) => !isPlainNumber(f)).map((f) => JSON.stringify(f)).sort();
+    if (factors.length - letters.length > 1 || new Set(letters).size < letters.length) return true;
+    const key = letters.join(" ");
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+}
+
+/**
+ * For a relation with a letter alone on one side (`x<3`, `y=2x+1`): that letter
+ * and the other side. `null` when no side is a single letter.
+ */
+export function isolated(n: Node): { variable: string; other: Node } | null {
+  if (!isArr(n) || n.length !== 3) return null;
+  for (const [a, b] of [[unwrap(n[1]), n[2]], [unwrap(n[2]), n[1]]]) {
+    if (typeof a === "string" && hasVariable(a) && !JSON.stringify(b).includes(`"${a}"`)) return { variable: a, other: b };
+  }
+  return null;
 }

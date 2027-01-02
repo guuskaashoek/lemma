@@ -58,8 +58,8 @@ export const squareRootsLesson: Lesson = {
       kind: "explain",
       title: L("Ken je kwadraten", "Know your squares"),
       body: L(
-        "Wortels gaan sneller als je de kwadraten kent.\n$1,\\ 4,\\ 9,\\ 16,\\ 25,\\ 36,\\ 49,\\ 64,\\ 81,\\ 100$.\nDaarna: $121,\\ 144,\\ 169,\\ 196,\\ 225$.",
-        "Roots go faster when you know the squares.\n$1,\\ 4,\\ 9,\\ 16,\\ 25,\\ 36,\\ 49,\\ 64,\\ 81,\\ 100$.\nAfter that: $121,\\ 144,\\ 169,\\ 196,\\ 225$.",
+        "Wortels gaan sneller als je de kwadraten kent.\n$1$, $4$, $9$, $16$, $25$, $36$, $49$, $64$, $81$, $100$.\nDaarna: $121$, $144$, $169$, $196$, $225$.",
+        "Roots go faster when you know the squares.\n$1$, $4$, $9$, $16$, $25$, $36$, $49$, $64$, $81$, $100$.\nAfter that: $121$, $144$, $169$, $196$, $225$.",
       ),
       latex: "11^{2}=121\\quad 12^{2}=144\\quad 15^{2}=225",
     },

@@ -6,5 +6,5 @@ import { requireOnboardedUser } from "@/lib/session";
 
 export default async function FocusLayout({ children }: LayoutProps<"/">) {
   await requireOnboardedUser();
-  return <main className="px-6 py-8 pb-28">{children}</main>;
+  return <main className="px-4 py-8 pb-28 sm:px-6">{children}</main>;
 }

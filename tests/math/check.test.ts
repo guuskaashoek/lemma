@@ -54,6 +54,10 @@ describe("forms", () => {
     expect(ok({ latex: "-\\frac34", form: "fraction" }, "-\\frac{3}{4}")).toBe(true);
     expect(ok({ latex: "2", form: "fraction" }, "\\frac{4}{2}")).toBe(false);
     expect(ok({ latex: "2", form: "fraction" }, "2")).toBe(true);
+    // Mixed numbers, also simplified.
+    expect(ok({ latex: "\\frac32", form: "fraction" }, "1\\frac{1}{2}")).toBe(true);
+    expect(ok({ latex: "-\\frac32", form: "fraction" }, "-1\\frac12")).toBe(true);
+    for (const input of ["1\\frac{2}{4}", "0\\frac{3}{2}", "3\\cdot\\frac12"]) expect(ok({ latex: "\\frac32", form: "fraction" }, input)).toBe(false);
   });
 
   it("factored form rejects the expanded version", () => {
@@ -188,5 +192,56 @@ describe("relation and multi answers", () => {
     // Enter after the first box: not an attempt yet, also not in a test.
     expect(checkAnswer(spec, { kind: "multi", latex: ["2", ""] })).toMatchObject({ reason: "empty" });
     expect(checkAnswer(spec, { kind: "multi", latex: ["2", "\\frac{1}{"] })).toMatchObject({ reason: "invalid" });
+  });
+});
+
+describe("finished answers", () => {
+  const expr = (latex: string, input: string, more = {}) => checkAnswer({ kind: "expr", latex, ...more }, { kind: "expr", latex: input });
+
+  it("a sum that is not worked out yet is not an answer", () => {
+    for (const input of ["7{,}4+1{,}8", "4{,}6\\cdot2", "\\sqrt{84{,}64}"]) {
+      expect(expr("9.2", input)).toMatchObject({ correct: false, reason: "form", note: "not-worked-out" });
+    }
+    expect(expr("600", "6\\cdot10^2", { form: "integer" }).correct).toBe(false);
+    for (const input of ["1\\frac{1}{2}", "1{,}5", "\\frac{6}{4}", "3/2", "(1{,}5)", "150\\%"]) expect(expr("\\frac{3}{2}", input).correct).toBe(true);
+    // An answer that is a calculation itself may be written in any way.
+    expect(expr("2\\sqrt{2}", "\\sqrt{2}\\cdot2").correct).toBe(true);
+  });
+
+  it("like terms are put together", () => {
+    for (const input of ["2x+4x", "3x\\cdot2", "x+x+4x"]) expect(expr("6x", input, { form: "expanded" })).toMatchObject({ note: "like-terms" });
+    expect(expr("x^2+5x+6", "x^2+3x+2x+6", { form: "expanded" }).correct).toBe(false);
+    for (const input of ["6+5x+x^2", "x^2+5\\cdot x+6"]) expect(expr("x^2+5x+6", input, { form: "expanded" }).correct).toBe(true);
+    for (const input of ["-3a+2b-1", "2b-3a-1"]) expect(expr("-3a+2b-1", input, { form: "expanded" }).correct).toBe(true);
+  });
+
+  it("an inequality is solved", () => {
+    const check = (latex: string) => checkAnswer({ kind: "relation", latex: "x<3", points: [{ x: 3 }] }, { kind: "relation", latex });
+    for (const latex of ["2x<6", "x-3<0"]) expect(check(latex)).toMatchObject({ reason: "form", note: "not-isolated" });
+    expect(check("x<9-6")).toMatchObject({ note: "not-worked-out" });
+    for (const latex of ["x<3", "3>x", "x<\\frac{6}{2}"]) expect(check(latex).correct).toBe(true);
+    expect(check("2x<8")).toMatchObject({ reason: "value" });
+  });
+
+  it("the unit next to the box may be typed too", () => {
+    for (const [unit, input] of [["cm", "25cm"], ["cm", "25\\,\\mathrm{cm}"], ["cm²", "25cm^2"], ["%", "25\\%"], ["%", "25%"], ["euro", "25 euro"]]) {
+      expect(expr("25", input, { unit }).correct, input).toBe(true);
+    }
+    expect(expr("25", "25m", { unit: "cm" }).correct).toBe(false);
+  });
+
+  it("a comma without the zero, and a letter on the right", () => {
+    for (const input of [",5", "{,}5"]) expect(expr("0.5", input).correct).toBe(true);
+    expect(expr("-0.5", "-{,}5").correct).toBe(true);
+    expect(expr("1500", "1\\,500").correct).toBe(true);
+    expect(expr("2x+1", "2x+1=y").correct).toBe(true);
+  });
+
+  it("solutions: two in one box, and unreadable input is no attempt", () => {
+    const check = (values: string[], ...latex: string[]) => checkAnswer({ kind: "solutions", variable: "x", values }, { kind: "solutions", latex });
+    for (const latex of ["3;-5", "x=3\\lor x=-5"]) expect(check(["3", "-5"], latex).correct, latex).toBe(true);
+    expect(check(["3"], "3=x").correct).toBe(true);
+    expect(check(["3"], "7", "(")).toMatchObject({ reason: "invalid" });
+    expect(check([], "(")).toMatchObject({ reason: "invalid" });
   });
 });

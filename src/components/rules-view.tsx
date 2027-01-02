@@ -12,7 +12,8 @@ import { MnemonicCard } from "./session-player";
 import { SpeakButton } from "./speak-button";
 import { StepList, stepsToText } from "./steps";
 
-export function RulesView() {
+/** `openLessons`: lessons this person can open; the others are only named. */
+export function RulesView({ openLessons }: { openLessons: string[] }) {
   const { t, l, locale } = useT();
   const [open, setOpen] = useState<string | null>(null);
   return (
@@ -21,8 +22,8 @@ export function RulesView() {
         const lesson = r.lessonId ? getLessonEntry(r.lessonId) : undefined;
         const expanded = open === r.id;
         return (
-          <article key={r.id} id={r.id} className="scroll-mt-24 rounded-xl border border-border p-6 target:border-fg">
-            <div className="flex items-start justify-between gap-4">
+          <article key={r.id} id={r.id} className="scroll-mt-24 rounded-xl border border-border p-4 target:border-fg sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
               <h2 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
                 <IconRule /> <Inline text={l(r.name)} />
               </h2>
@@ -44,7 +45,7 @@ export function RulesView() {
             </button>
             {expanded && (
               <div className="mt-3 space-y-3">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
                   <RichText text={l(r.example.problem)} />
                   <SpeakButton text={`${l(r.example.problem)} ${stepsToText(r.example.steps, locale)}`} />
                 </div>
@@ -54,9 +55,13 @@ export function RulesView() {
             {lesson && (
               <p className="mt-4 text-sm text-muted">
                 {t("learnedIn")}:{" "}
-                <Link href={`/lesson/${lesson.lesson.id}`} className="underline underline-offset-4">
-                  {l(lesson.lesson.title)}
-                </Link>
+                {openLessons.includes(lesson.lesson.id) ? (
+                  <Link href={`/lesson/${lesson.lesson.id}`} className="underline underline-offset-4">
+                    {l(lesson.lesson.title)}
+                  </Link>
+                ) : (
+                  l(lesson.lesson.title)
+                )}
               </p>
             )}
           </article>

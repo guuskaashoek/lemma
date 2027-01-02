@@ -5,6 +5,7 @@ import { AdminUsers } from "@/components/admin-users";
 import { Card, Eyebrow } from "@/components/ui";
 import { getT } from "@/i18n/server";
 import { listUsers, usageStats } from "@/lib/admin";
+import { dayKey } from "@/lib/progress-logic";
 import { requireAdmin } from "@/lib/session";
 
 export default async function AdminPage() {
@@ -13,7 +14,7 @@ export default async function AdminPage() {
   const stats = usageStats();
   const users = listUsers().map((u) => ({
     ...u,
-    createdAt: u.createdAt.toISOString().slice(0, 10),
+    createdAt: dayKey(u.createdAt),
     isSelf: u.id === admin.id,
   }));
   const tiles: Array<[string, number]> = [
